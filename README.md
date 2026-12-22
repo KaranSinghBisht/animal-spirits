@@ -14,7 +14,7 @@ Built for Solana Blitz v11. Runs on Solana devnet. You need no wallet and no dow
 2. The table asks for one asset: whichever of the four has moved most in price since the last deal, never the same one twice
    running. If no price has moved, the shuffle picks.
 3. On your turn, lay one or two cards face down and say they're that asset. Cash counts as anything. You may be lying.
-4. The next animal plays on, or calls you a liar. The cards are turned over, and whoever was wrong has to answer the phone.
+4. The next animal plays on, or calls you a liar. On a call the cards are turned over, and whoever was wrong has to answer the phone.
 5. One time in three, that opens the floor and you're out. A second call is one in two, and nobody survives a third.
 
 If you win, twenty tokens and the hats of the animals you outlasted are paid to your key on Solana. A game takes about two and a half minutes.
@@ -65,6 +65,14 @@ prove that nobody looked. You also trust us: we hold the key that can upgrade th
 | Program | [`8pJVVXbHnxquN9tp65V9uCpAo51MZstxq6cvT113fmEe`](https://explorer.solana.com/address/8pJVVXbHnxquN9tp65V9uCpAo51MZstxq6cvT113fmEe?cluster=devnet) |
 | Private rollup | `https://devnet-tee.magicblock.app` |
 | Solana servers | `api.devnet.solana.com`, then MagicBlock's `rpc.magicblock.app/devnet` when that one is busy |
+
+One real game, start to finish. The moves in between run on the private rollup, so they don't appear on Solana's explorer.
+
+| What happened | On Solana |
+|---|---|
+| The player buys in and the table is handed to the private rollup | [transaction](https://explorer.solana.com/tx/4Ayiw7rFaKqmcc6efrZwFWMzyP5gFwwy2va8PyrFimUtxuMXnxeskzcHABmDGWAC9Aqmsw6Ehikp63ARvkPATuKC?cluster=devnet) |
+| The rollup returns the finished table and the opened deal | [transaction](https://explorer.solana.com/tx/4sHUNt7s7U138cRLeL3Hp6UDnaeLZ9KbFEdk1XaU1vm11jfXZFW4hhcGeF2MZyQfGp45gDapKJEoJrumfrUz9Jy8?cluster=devnet) |
+| The vault pays the winner twenty tokens | [transaction](https://explorer.solana.com/tx/4dmh1kYxRF58PhZbgyNBtmMcJsKsZR7h7zHwf9L1ub8cxcN96d2qBFJR9yqCgZ5cm2PHm25b8z36Wg3hAYecNLsx?cluster=devnet) |
 
 The tokens are devnet copies minted for the game. They're worth nothing, and if you run out the bar lends you more. This isn't gambling, and there is no real-money version.
 

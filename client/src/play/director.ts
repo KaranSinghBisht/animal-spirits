@@ -15,6 +15,9 @@ export class Director {
   /** Your cards by round, because the picture can be a round behind the table. */
   private readonly dealt = new Map<number, number[]>();
   private latest: TableState | null = null;
+  /** The round that was dealt face down to you because your cards were late. */
+  private blind = 0;
+  private finished = false;
 
   constructor(private readonly bar: Bar, private readonly ended: (table: TableState) => void) {}
 
@@ -29,19 +32,25 @@ export class Director {
     this.bar.setSpeed(6);
     for (const seat of [0, 1, 2, 3] as const) if (!table.alive[seat]) await this.bar.answer(seat, true);
     this.bar.callAsset(assetAt(table.asset));
-    // All five of yours are dealt, so each lands in its own place. The ones already played leave again below.
-    const [, ...others] = table.cards as [number, number, number, number];
-    await this.bar.deal([table.alive[0] ? 5 : 0, ...others], table.alive[0] ? hand.cards.map(assetAt) : []);
-    const gone = [0, 1, 2, 3, 4].filter((card) => !((hand.left >> card) & 1));
-    if (table.alive[0] && gone.length) await this.bar.play(0, gone.length, gone);
+    await this.layOut(table, hand);
     this.bar.setSpeed(1);
     await this.run();
   }
 
+  /** All five of yours are dealt, so each lands in its own place. Then the ones already played leave again. */
+  private async layOut(table: TableState, hand: HandState): Promise<void> {
+    const [, ...others] = table.cards as [number, number, number, number];
+    await this.bar.deal([table.alive[0] ? 5 : 0, ...others], table.alive[0] ? hand.cards.map(assetAt) : []);
+    const gone = [0, 1, 2, 3, 4].filter((card) => !((hand.left >> card) & 1));
+    if (table.alive[0] && gone.length) await this.bar.play(0, gone.length, gone);
+  }
+
   takeHand(hand: HandState): void {
+    // Only a hand the table was waiting for changes anything. The echo of your own move must not hand you the turn again.
+    const awaited = this.hand?.round !== hand.round;
     this.hand = hand;
     this.dealt.set(hand.round, hand.cards);
-    if (!this.running && this.latest && this.latest.phase !== PHASE.over) this.settle();
+    if (awaited && !this.running && this.latest && this.latest.phase !== PHASE.over) void this.run();
   }
 
   take(table: TableState): void {
@@ -59,6 +68,12 @@ export class Director {
       if (next.table.alive[0]) this.bar.setSpeed(this.queue.length > 4 ? 1.7 : 1);
       await this.show(next.event, next.table);
     }
+    const { hand, latest } = this;
+    if (this.blind && latest && hand?.round === this.blind && latest.round === this.blind) {
+      this.blind = 0;
+      await this.layOut(latest, hand);
+      if (this.queue.length) return this.run();
+    }
     this.running = false;
     this.settle();
   }
@@ -72,7 +87,9 @@ export class Director {
     this.bar.turn(turn);
     useScreen.getState().set({ table, hand: this.hand, turn, yourMove: yours, asset: table.asset === NONE ? null : table.asset });
     if (yours) this.markHonest(table);
-    if (table.phase === PHASE.over) this.ended(table);
+    if (table.phase !== PHASE.over || this.finished) return;
+    this.finished = true;
+    this.ended(table);
   }
 
   private markHonest(table: TableState): void {
@@ -106,6 +123,7 @@ export class Director {
     const { alive, set } = useScreen.getState();
     const counts = alive.map((here) => (here ? 5 : 0)) as [number, number, number, number];
     const cards = alive[0] ? await this.handFor(event.b) : [];
+    this.blind = alive[0] && !cards.length ? event.b : 0;
     const asset = assetAt(event.a);
     set({ asset: event.a, counts, selected: [], hand: this.hand, table, caption: `Round ${event.b}. Everyone has to play ${ASSET_NAME[asset]}, or say they did.` });
     this.bar.callAsset(asset);

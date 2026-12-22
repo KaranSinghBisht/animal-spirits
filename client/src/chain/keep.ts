@@ -4,10 +4,13 @@ const refused = new Map<string, string>();
 /** What this browser remembers between visits. Some browsers block storage, and a game must still work there. */
 export const keep = {
   get(name: string): string | null {
+    // A refused value is newer than whatever the browser still holds.
+    const newer = refused.get(name);
+    if (newer !== undefined) return newer;
     try {
-      return localStorage.getItem(name) ?? refused.get(name) ?? null;
+      return localStorage.getItem(name);
     } catch {
-      return refused.get(name) ?? null;
+      return null;
     }
   },
   set(name: string, value: string): void {

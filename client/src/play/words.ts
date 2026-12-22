@@ -9,7 +9,7 @@ export const ANIMAL_LINE: Record<Animal, string> = {
   crab: 'Careful. One card at a time, always sideways.',
 };
 export const ANIMAL_TELL: Record<Animal, string> = {
-  bear: 'an ear twitches', bull: 'snorts', swan: 'looks away', crab: 'taps a claw',
+  bear: 'shifts its eyes', bull: 'snorts', swan: 'looks away', crab: 'taps a claw',
 };
 export const HAT_NAME: Record<Animal, string> = {
   bear: "Bear's bowler", bull: "Bull's top hat", swan: "Black Swan's veil", crab: "Crab's straw boater",

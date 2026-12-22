@@ -66,6 +66,34 @@ describe('the director', () => {
     expect(useScreen.getState()).toMatchObject({ yourMove: true, counts: [4, 5, 3, 5] });
   });
 
+  it('deals your cards again with their faces when they come too late for the deal', async () => {
+    vi.useFakeTimers();
+    try {
+      const director = new Director(bar, () => undefined);
+      director.take(table({ events: [event(0, EVENT.deal, 0, 2, 1)] }));
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(acts).toContain('deal [[5,5,5,5],[]]');
+      expect(useScreen.getState().yourMove).toBe(false);
+      director.takeHand(hand);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(acts).toContain('deal [[5,5,5,5],["ETH","SOL","CASH","BTC","GOLD"]]');
+      expect(useScreen.getState().yourMove).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not give the turn back when your own move echoes before the table does', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    director.take(table({ events: [event(0, EVENT.deal, 0, 2, 1)] }));
+    await quiet();
+    useScreen.getState().set({ yourMove: false });
+    director.takeHand({ ...hand, left: 0b11110 });
+    await quiet();
+    expect(useScreen.getState().yourMove).toBe(false);
+  });
+
   it('ends the game once, after the last fall has been shown', async () => {
     const ended = vi.fn();
     const director = new Director(bar, ended);
@@ -77,5 +105,8 @@ describe('the director', () => {
     expect(acts.filter((line) => /^(answer|win)/.test(line))).toEqual(['answer [3,true]', 'win [0]']);
     expect(ended).toHaveBeenCalledTimes(1);
     expect(useScreen.getState().alive[3]).toBe(false);
+    director.take(table({ phase: PHASE.over, winner: 0, settled: true }));
+    await quiet();
+    expect(ended).toHaveBeenCalledTimes(1);
   });
 });

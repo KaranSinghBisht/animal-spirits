@@ -32,8 +32,8 @@ function Rules() {
   return (
     <ol className="rules">
       <li>Each round the table names one card, like <b>Bitcoin</b>. On your turn, put one or two cards face down and say that’s what they are. <b>You can lie.</b> Cash counts as anything.</li>
-      <li>The next animal plays on, or <b>calls you a liar</b>. Then the cards are turned over.</li>
-      <li>Whoever was wrong has to <b>answer the phone</b>. One time in three the floor opens and that animal is out. Each call makes the next one riskier.</li>
+      <li>The next animal plays on, or <b>calls you a liar</b>. On a call, the cards are turned over.</li>
+      <li>If it was a lie, the liar has to <b>answer the phone</b>. If it was true, the caller does. One time in three the floor opens and that animal is out. Each phone makes its next one riskier.</li>
       <li>The cards are tokens: SOL, Bitcoin, Ether, gold and cash. The <b>last animal sitting</b> takes all twenty.</li>
     </ol>
   );
@@ -53,7 +53,7 @@ export function Pick({ session }: { session: Session }) {
       </div>
       <p className="small">
         The other three are played by the program. Watch them: when one lies it often gives itself away.
-        The Bear’s {ANIMAL_TELL.bear}, the Bull {ANIMAL_TELL.bull}, the Swan {ANIMAL_TELL.swan}, the Crab {ANIMAL_TELL.crab}.
+        The Bear {ANIMAL_TELL.bear}, the Bull {ANIMAL_TELL.bull}, the Swan {ANIMAL_TELL.swan}, the Crab {ANIMAL_TELL.crab}.
       </p>
     </section>
   );

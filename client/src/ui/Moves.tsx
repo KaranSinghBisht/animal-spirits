@@ -49,7 +49,7 @@ type Turn = { forced: boolean; picked: number; lying: boolean; asset: string; ri
 
 /** Says what the choice is and what happens if it goes wrong, so a first game needs no manual. */
 function advice({ forced, picked, lying, asset, rival, claimed }: Turn): string {
-  if (forced) return 'Nobody else has cards left, so the last claim has to be settled.';
+  if (forced) return 'You can’t play any more cards this round, so you have to call.';
   if (picked) return lying ? 'That’s a lie. If you’re called, your phone rings.' : 'That’s the truth. Whoever calls you gets the phone.';
   if (rival) return `The ${rival} said ${claimed}. Believe it and play your own, or call it a liar.`;
   return `Your turn. Pick one or two cards to play as ${asset}. Glowing cards are honest, the others are a lie.`;

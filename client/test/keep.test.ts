@@ -14,6 +14,13 @@ describe('remembering things', () => {
     expect(keep.get('table')).toBeNull();
   });
 
+  it('prefers a newer value the browser had no space for', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'old', setItem: blocked, removeItem: () => undefined });
+    keep.set('table', 'new');
+    expect(keep.get('table')).toBe('new');
+    keep.drop('table');
+  });
+
   it('believes the browser when storage works', () => {
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (name: string) => kept.get(name) ?? null, setItem: (name: string, value: string) => kept.set(name, value), removeItem: (name: string) => kept.delete(name) });

@@ -19,6 +19,9 @@ export interface Watcher {
   hand(state: HandState): void;
 }
 
+/** A game this browser left behind. */
+export interface Unfinished { key: PublicKey; table: TableState; hand: HandState }
+
 /** One person's seat at the bar: Solana for the money, the private rollup for the cards. */
 export class Game {
   readonly base = new Connection(BASE_RPC, { commitment: 'confirmed', disableRetryOnRateLimit: true, fetch: sturdyFetch([BASE_RPC, SPARE_RPC]) as never });
@@ -65,7 +68,7 @@ export class Game {
   }
 
   /** The table this browser left behind, if its game is still going or was never paid out. */
-  async unfinished(): Promise<{ table: TableState; hand: HandState } | null> {
+  async unfinished(): Promise<Unfinished | null> {
     const saved = keep.get(LAST_TABLE);
     if (!saved) return null;
     const key = new PublicKey(saved);
@@ -73,12 +76,16 @@ export class Game {
     const found = playing?.hand ? playing : await this.look(this.base, key);
     if (!found) return null;
     const { table: state, hand } = found;
-    if (state.settled || !state.host.equals(this.host)) keep.drop(LAST_TABLE);
+    if ((state.settled || !state.host.equals(this.host)) && keep.get(LAST_TABLE) === saved) keep.drop(LAST_TABLE);
     if (state.settled || !hand || !state.host.equals(this.host) || state.phase < PHASE.dealing) return null;
+    return { key, table: state, hand };
+  }
+
+  /** Goes back to a game found by `unfinished`. Kept apart, because the visitor may have sat down elsewhere meanwhile. */
+  resume({ key, table }: Unfinished): void {
     this.table = key;
-    this.state = state;
+    this.state = table;
     this.witness = Witness.at(key.toBase58());
-    return { table: state, hand };
   }
 
   /** A table and its host's hand on one layer. While the rollup is playing it, Solana holds only a stale copy. */
@@ -163,8 +170,10 @@ export class Game {
     const hand = handPda(table);
     const seen = new Map<string, string>();
     const newest = new Map<string, number>();
+    let listening = true;
     const take = (key: PublicKey, info: AccountInfo<Buffer> | null, slot: number) => {
-      if (!info || info.data.length === 0) return;
+      // A poll that was already on its way must not speak up after the game has moved on.
+      if (!listening || !info || info.data.length === 0) return;
       // The socket and the poll race each other. An answer from an older block must not undo a newer one.
       if (slot < (newest.get(key.toBase58()) ?? 0)) return;
       newest.set(key.toBase58(), slot);
@@ -187,6 +196,7 @@ export class Game {
         .then(({ context, value }) => value.forEach((info, index) => take(keys[index] as PublicKey, info, context.slot))).catch(() => undefined);
     }, POLL_MS);
     this.stop = () => {
+      listening = false;
       clearInterval(poll);
       ids.forEach((id) => void rollup.removeAccountChangeListener(id).catch(() => undefined));
       this.stop = null;

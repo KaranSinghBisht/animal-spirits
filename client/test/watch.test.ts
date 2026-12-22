@@ -1,0 +1,49 @@
+import { Keypair } from '@solana/web3.js';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Game } from '../src/chain/game';
+
+vi.mock('../src/chain/state', async (original) => ({
+  ...(await original<typeof import('../src/chain/state')>()),
+  decodeTable: (_: unknown, data: Buffer) => ({ note: data.toString() }),
+}));
+
+const reply = (slot: number, note: string) => ({ context: { slot }, value: [null, { data: Buffer.from(note) }] });
+
+/** A game whose rollup answers polls only when the test says so. */
+function slowTable() {
+  const answers: ((value: ReturnType<typeof reply>) => void)[] = [];
+  const game = new Game(Keypair.generate());
+  const rollup = {
+    onAccountChange: () => 1,
+    removeAccountChangeListener: async () => undefined,
+    getMultipleAccountsInfoAndContext: () => new Promise((done) => answers.push(done)),
+  };
+  Object.assign(game, { rollup, table: Keypair.generate().publicKey, witness: { sawTable: () => undefined, sawHand: () => undefined } });
+  const heard: string[] = [];
+  game.watch({ table: (state) => void heard.push((state as unknown as { note: string }).note), hand: () => undefined });
+  return { game, answers, heard };
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+it('ignores an answer from an older block than the newest one seen', async () => {
+  const { game, answers, heard } = slowTable();
+  await vi.advanceTimersByTimeAsync(1100);
+  answers[1]?.(reply(20, 'newer'));
+  await vi.advanceTimersByTimeAsync(1);
+  answers[0]?.(reply(10, 'older'));
+  await vi.advanceTimersByTimeAsync(1);
+  expect(heard).toEqual(['newer']);
+  game.unwatch();
+});
+
+it('says nothing more once it has been told to stop, even if a poll was on its way', async () => {
+  const { game, answers, heard } = slowTable();
+  await vi.advanceTimersByTimeAsync(600);
+  game.unwatch();
+  answers[0]?.(reply(10, 'late'));
+  await vi.advanceTimersByTimeAsync(1);
+  expect(answers).toHaveLength(1);
+  expect(heard).toEqual([]);
+});

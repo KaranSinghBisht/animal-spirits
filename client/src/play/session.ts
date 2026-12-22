@@ -43,6 +43,7 @@ export class Session {
   private async comeBack(): Promise<void> {
     const left = await this.game.unfinished();
     if (!left || !['lobby', 'pick'].includes(this.screen.stage)) return;
+    this.game.resume(left);
     const animals = left.table.animals.map((index) => ANIMALS[index] as Animal);
     this.screen.set({ ...blank(), animals, stage: 'playing' });
     await this.bar.seat(this.players(animals));
@@ -128,11 +129,13 @@ export class Session {
   }
 
   private async move(act: () => Promise<string>): Promise<void> {
-    const { sending, yourMove, set } = this.screen;
+    const { sending, yourMove, table, set } = this.screen;
     if (sending || !yourMove) return;
     set({ sending: true, problem: null });
     try {
       await act();
+      // The move counts. If the table hasn't caught up yet, this turn is still over.
+      if (this.screen.table === table) set({ yourMove: false });
     } catch (error) {
       set({ problem: explain(error) });
     } finally {

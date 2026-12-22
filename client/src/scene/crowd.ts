@@ -14,6 +14,9 @@ const OWN_COLOURS: Record<string, [string, string]> = {
   hawk: ['0.34, 0.19, 0.09', '0.09, 0.13, 0.17'], deadcat: ['0.24, 0.23, 0.25', '0.12, 0.13, 0.20'],
 };
 
+/** Guests modelled too high for their chair, in metres. */
+const LOWER: Record<string, number> = { whale: 0.19 };
+
 /** A soft light from above in the guest's own colour, with a little of the baked light on top for its shadows and stripes. */
 const repaint = (colour: string): string => /* glsl */ `
   float above = 0.5 + 0.5 * dot(normalize(vFacing), normalize(vec3(0.25, 0.85, 0.45)));
@@ -25,6 +28,8 @@ interface Regular {
   name: string;
   root: Group;
   parts: Map<string, Group>;
+  /** Height when not nodding. */
+  rest: number;
   home: number;
   seed: number;
   turn: Spring;
@@ -104,7 +109,9 @@ export class Crowd {
       root.attach(group);
       parts.set(limb, group);
     }
-    return { name, root, parts, home: root.rotation.y, seed: this.regulars.length * 1.7, turn: new Spring(0, 45, 11), head: new Spring(0, 70, 13), nod: /sheep/.test(name) ? 0.09 : 0.055, spins: SPINS.test(name) };
+    const rest = -(LOWER[name] ?? 0);
+    root.position.y = rest;
+    return { name, root, parts, rest, home: root.rotation.y, seed: this.regulars.length * 1.7, turn: new Spring(0, 45, 11), head: new Spring(0, 70, 13), nod: /sheep/.test(name) ? 0.09 : 0.055, spins: SPINS.test(name) };
   }
 
   /** Gives a prop to whoever carries it. */
@@ -150,7 +157,7 @@ export class Crowd {
   private animate(r: Regular, dt: number, now: number, beat: number, energy: number): void {
     r.root.rotation.y = r.home + r.turn.update(dt) + drift(now * 0.35, r.seed) * 0.09 * energy;
     const bounce = Math.abs(Math.sin(beat + r.seed * 0.02));
-    r.root.position.y = bounce * 0.011 * energy;
+    r.root.position.y = r.rest + bounce * 0.011 * energy;
     const head = r.parts.get('head');
     const player = PLAYERS.test(r.name);
     if (head) {
