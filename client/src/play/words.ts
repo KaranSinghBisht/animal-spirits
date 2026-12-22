@@ -5,7 +5,7 @@ export const ANIMAL_NAME: Record<Animal, string> = { bear: 'Bear', bull: 'Bull',
 export const ANIMAL_LINE: Record<Animal, string> = {
   bear: 'Suspicious of everyone. Calls early and often.',
   bull: 'Bold. Lies with two cards when one would do.',
-  swan: 'Honest, honest, honest. Then one enormous lie.',
+  swan: 'Slow to call a lie. Likes to play two cards at once.',
   crab: 'Careful. One card at a time, always sideways.',
 };
 export const ANIMAL_TELL: Record<Animal, string> = {

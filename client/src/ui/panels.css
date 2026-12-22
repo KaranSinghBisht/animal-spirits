@@ -65,9 +65,9 @@
 .tape a { color: #7b2a12; }
 .tape .failed { color: #a02015; }
 
-.over { max-height: 100%; overflow: auto; }
+.over { max-height: 100%; overflow: auto; grid-template-columns: minmax(0, 1fr); }
 .over .row { justify-content: center; }
-.deal { max-width: 980px; padding: 16px 20px; border-radius: 6px; background: rgba(35, 20, 12, 0.96); text-align: left; display: grid; gap: 10px; overflow-x: auto; }
+.deal { grid-template-columns: minmax(0, 1fr); max-width: min(980px, 100%); padding: 16px 20px; border-radius: 6px; background: rgba(35, 20, 12, 0.96); text-align: left; display: grid; gap: 10px; overflow-x: auto; }
 .deal table { border-collapse: collapse; font: 13px var(--type); width: 100%; }
 .deal th, .deal td { padding: 6px 10px 4px; text-align: left; border-top: 1px solid rgba(232, 182, 94, 0.25); white-space: nowrap; }
 .deal ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }

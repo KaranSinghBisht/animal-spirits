@@ -36,7 +36,7 @@ function Payout({ session, state, won, signature }: PayoutProps) {
   if (!signature) return null;
   return (
     <p className="small">
-      {won ? 'Twenty tokens paid from the vault. ' : 'The result is on Solana. '}
+      {won ? 'All twenty cards paid from the vault, as tokens. ' : 'The result is on Solana. '}
       <a href={explorerUrl(signature)} target="_blank" rel="noreferrer">See the transaction</a>
     </p>
   );

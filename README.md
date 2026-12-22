@@ -8,6 +8,7 @@ is a token, and the last animal still sitting takes all twenty.
 ![Four animals and the dealer at the table](client/public/share.jpg)
 
 Built for Solana Blitz v11, "Play the Market". Runs on Solana devnet. You need no wallet and no download: pick an animal and you're dealt in.
+You play against three house animals run by the Solana program itself. There's no player-versus-player mode yet.
 
 - **The market picks the round.** Live Pyth prices, read inside the rollup, decide which token everyone has to claim to be playing.
 - **The cards are tokens.** Four players put in SOL, Bitcoin, Ether, gold and cash, and the last one sitting owns all twenty.
@@ -21,7 +22,11 @@ Built for Solana Blitz v11, "Play the Market". Runs on Solana devnet. You need n
 4. The next animal plays on, or calls you a liar. On a call the cards are turned over, and whoever was wrong has to answer the phone.
 5. One time in three, that opens the floor and you're out. A second call is one in two, and nobody survives a third.
 
-If you win, twenty tokens and the hats of the animals you outlasted are paid to your key on Solana. A game takes about two and a half minutes.
+If you win, the tokens for all twenty cards and the hats of the animals you outlasted are paid to your key on Solana. A game takes
+about two and a half minutes.
+
+One card is 0.1 SOL, 0.0001 Bitcoin, 0.004 Ether, 0.0015 oz of gold or 5 dollars of cash, so those are the amounts an explorer shows.
+Your key is made in your browser and kept there. If you clear the site's data, you lose it and the tokens it holds.
 
 ## Why this needs a private rollup
 Hardly anybody bluffs on a public blockchain, because everyone can read your cards. A normal server can hide them, but then you have
@@ -35,8 +40,8 @@ Private Ephemeral Rollup, which decides who may read each account:
 | `Sealed` | nobody, until the game ends and the shuffle is published | the shuffle, the rivals' cards and which phone call is the bad one |
 
 **Try to cheat.** Click a rival's cards during a game. The page really asks the rollup for the `Sealed` account, and the answer
-is `null`. `npm run spy` tries harder, as a player and as a stranger: accounts, transaction history, a sample of
-blocks and the randomness queue.
+is `null`. The account does exist: Solana's explorer shows the copy from before the deal. `npm run spy` tries harder, as a player
+and as a stranger: accounts, transaction history, a sample of blocks and the randomness queue.
 
 Calling someone a liar is final before any card turns over. If both happened in one step, a cheat could cancel every call that
 would have been wrong and learn who is lying for free.
@@ -50,6 +55,8 @@ would have been wrong and learn who is lying for free.
 | Pyth prices on the rollup | choose which asset the table asks for | [`prices.rs`](programs/animal-spirits/src/logic/prices.rs) |
 | Commit and undelegate | brings the result back to Solana, where the vault pays | [`finish.rs`](programs/animal-spirits/src/instructions/finish.rs) |
 
+There is no game server. The one server function, [`fund.ts`](client/api/fund.ts), lends a new guest a little devnet SOL for account rent.
+
 The house animals are part of the program ([`house.rs`](programs/animal-spirits/src/logic/house.rs)). Their code is given
 their own hand and public facts, never yours.
 
@@ -61,7 +68,8 @@ compares it with those notes and re-deals every hand in your browser.
 
 **What you still have to trust:** MagicBlock's rollup runs in secure hardware (Intel TDX). The seal is only as good as that
 hardware and the people operating it. The check above shows that your cards came from the shuffle fixed at the start. It can't
-prove that nobody looked. You also trust us: we hold the key that can upgrade the program on devnet.
+prove that nobody looked. The page also doesn't check the hardware's attestation yet, so it takes MagicBlock's address on trust.
+You trust us too: we hold the key that can upgrade the program on devnet.
 
 ## On devnet
 | | |
@@ -91,6 +99,9 @@ npm run dev                  # http://127.0.0.1:5211
 ```
 
 Program: `cargo test --release -p animal-spirits`, then `scripts/build.sh` and `scripts/deploy-devnet.sh`. These need Anchor 1.0.2 and Solana CLI 4.3 or newer.
+To deploy your own copy, put your program's address in `declare_id!`, `Anchor.toml` and `client/src/gen/deployed.json` (and set its
+`lookup` to an empty string). Point `PROGRAM_KEY` and `ADMIN_KEY` at your two keypair files. After deploying, run `npm run setup` in
+`client` once to make the tokens and the vault.
 
 | Check | What it proves |
 |---|---|
