@@ -7,7 +7,11 @@ is a token, and the last animal still sitting takes all twenty.
 
 ![Four animals and the dealer at the table](client/public/share.jpg)
 
-Built for Solana Blitz v11. Runs on Solana devnet. You need no wallet and no download: pick an animal and you're dealt in.
+Built for Solana Blitz v11, "Play the Market". Runs on Solana devnet. You need no wallet and no download: pick an animal and you're dealt in.
+
+- **The market picks the round.** Live Pyth prices, read inside the rollup, decide which token everyone has to claim to be playing.
+- **The cards are tokens.** Four players put in SOL, Bitcoin, Ether, gold and cash, and the last one sitting owns all twenty.
+- **The bluff is real.** Nobody can read your hand from the chain, so a lie is worth telling.
 
 ## How to play
 1. Everyone puts in the same five cards: SOL, Bitcoin, Ether, gold and cash. The dealer shuffles all twenty and deals five each.

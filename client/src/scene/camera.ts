@@ -12,7 +12,7 @@ export interface Shot {
 
 export const SHOTS: Record<View, Shot> = {
   lobby: { from: at(1.75, -2.75, 1.98), to: at(-0.3, 0.9, 1.3), wide: 70 },
-  seat: { from: at(0, -1.42, 1.66), to: at(0.03, 1.2, 1.16), wide: 83 },
+  seat: { from: at(0, -1.42, 1.67), to: at(0.03, 1.2, 1.08), wide: 83 },
   table: { from: at(0, -1.02, 1.72), to: at(0, 0.16, 0.86), wide: 62 },
   wide: { from: at(-3.3, -2.9, 2.15), to: at(0.35, 1.6, 1.15), wide: 76 },
 };

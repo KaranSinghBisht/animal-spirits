@@ -23,4 +23,5 @@ export const HAT_SPOT: Record<Seat, Vector3> = { 0: at(-0.34, -0.43, FELT), 1: a
 /** Hats shrink a touch as they settle, so four of them fit on the felt. */
 export const HAT_SIZE = 0.85;
 
-export const PILE = new Vector3(0, FELT + 0.004, 0);
+/** Where played cards land: past the top of your own hand, so you can always see them. */
+export const PILE = at(-0.03, 0.13, FELT + 0.004);

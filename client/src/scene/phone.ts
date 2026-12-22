@@ -3,7 +3,7 @@ import { need, type Parts } from './assets';
 import type { Skin } from './skin';
 
 /** Where the receiver hangs, measured from the foot of the phone. */
-const HOOK = new Vector3(-0.05, 0.16, 0);
+export const HOOK = new Vector3(-0.05, 0.16, 0);
 
 /** A candlestick telephone. It can shiver, and its receiver can be picked up. */
 export class Phone {
@@ -34,6 +34,11 @@ export class Phone {
     return mesh;
   }
 
+  /** Ringing, or in somebody's hand. */
+  get busy(): boolean {
+    return this.ringing > 0 || this.lifted;
+  }
+
   setRinging(on: boolean): void {
     this.ringing = on ? 1 : 0;
   }
@@ -41,6 +46,13 @@ export class Phone {
   lift(): void {
     this.lifted = true;
     this.cord.visible = true;
+  }
+
+  /** Left off the hook, on the felt. Nobody is coming back to it this game. */
+  leave(): void {
+    this.cord.visible = true;
+    this.drawCord();
+    this.lifted = false;
   }
 
   /** Puts the receiver back on its hook. */
@@ -58,7 +70,7 @@ export class Phone {
     const shake = Math.sin(now * 74) * burst;
     this.body.position.set(shake * 0.004, Math.abs(Math.sin(now * 37)) * 0.006 * burst, 0);
     this.body.rotation.z = shake * 0.045;
-    if (!this.lifted) this.receiver.rotation.z = Math.sin(now * 81) * 0.09 * burst;
+    if (this.receiver.parent === this.body) this.receiver.rotation.z = Math.sin(now * 81) * 0.09 * burst;
     this.light.intensity = burst * (0.9 + 0.5 * Math.sin(now * 40));
     if (this.lifted) this.drawCord();
   }

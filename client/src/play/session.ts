@@ -69,7 +69,7 @@ export class Session {
     try {
       const walkIn = this.bar.seat(this.players(animals)).then(() => this.bar.view('seat'));
       await fundGuest(this.game);
-      screen.set({ step: 'Buying in on Solana: five cards, five dollars each' });
+      screen.set({ step: 'Buying in on Solana: five cards, five devnet tokens' });
       await this.game.sitDown(animals.map((animal) => ANIMALS.indexOf(animal)));
       screen.set({ step: 'The dealer is shuffling where nobody can look' });
       await Promise.all([this.game.start(), walkIn]);

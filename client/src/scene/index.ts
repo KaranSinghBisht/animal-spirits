@@ -48,7 +48,12 @@ export const createBar: CreateBar = (host) => {
     }),
     unpeek: () => act(() => unpeek(world)),
     onCard: (listener) => void (picker.onSlot = listener),
-    onRival: (listener) => void (picker.onSeat = listener),
+    onRival: (listener) => {
+      // Nobody leans over a rival's shoulder with a phone at their own ear.
+      picker.onSeat = (seat) => {
+        if (!world.places[0].phone.busy) listener(seat);
+      };
+    },
     setSelected: (indexes) => void (world.yours.selected = new Set(indexes)),
     setHonest: (indexes) => void (world.yours.honest = new Set(indexes)),
     setSpeed: (multiplier) => void (world.motion.speed = Math.max(0.1, multiplier)),

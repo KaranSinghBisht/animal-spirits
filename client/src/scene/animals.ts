@@ -13,10 +13,12 @@ export interface Build {
   lids: { up: number; low: number };
   /** Resting lid droop, 0 is as modelled. */
   sleepy: number;
-  /** Where the phone hand holds the receiver. */
+  /** The side of the head where a receiver goes, and which way its stem points from there. */
   ear: Vector3;
-  /** How far the neck bends down to meet the receiver, for whoever's ear is out of reach. */
+  stem: Vector3;
+  /** How far the neck bends forward and sideways on the phone. */
   bow: number;
+  tilt: number;
   eyes: number;
   fur: { length: number; droop: number; bright: number };
   /** The restless one stays busy, the grave one barely moves. */
@@ -37,8 +39,10 @@ export const BUILDS: Record<Animal, Build> = {
     stackTilt: 0.13,
     lids: { up: 62 * DEG, low: 26 * DEG },
     sleepy: 0,
-    ear: at(0.27, 0.15, 1.36),
+    ear: at(0.275, 0.13, 1.42),
+    stem: at(0.42, 0.42, -0.8),
     bow: 0,
+    tilt: -0.14,
     eyes: 1.468,
     fur: { length: 1.15, droop: 0.45, bright: 1.35 },
     fidget: 0.7,
@@ -49,8 +53,10 @@ export const BUILDS: Record<Animal, Build> = {
     stackTilt: -0.1,
     lids: { up: 58 * DEG, low: 24 * DEG },
     sleepy: 0,
-    ear: at(0.25, 0.16, 1.36),
+    ear: at(0.225, 0.16, 1.42),
+    stem: at(0.42, 0.42, -0.8),
     bow: 0,
+    tilt: -0.14,
     eyes: 1.476,
     fur: { length: 1.6, droop: 0.5, bright: 1.45 },
     fidget: 1,
@@ -61,8 +67,10 @@ export const BUILDS: Record<Animal, Build> = {
     stackTilt: 0.32,
     lids: { up: 48 * DEG, low: 30 * DEG },
     sleepy: 0,
-    ear: at(0.2, 0.22, 1.3),
-    bow: -0.42,
+    ear: at(0.075, 0.07, 1.65),
+    stem: at(0.62, 0.12, -0.78),
+    bow: -0.3,
+    tilt: -0.42,
     eyes: 1.678,
     fur: { length: 1.2, droop: 0.5, bright: 1.9 },
     fidget: 0.45,
@@ -76,8 +84,10 @@ export const BUILDS: Record<Animal, Build> = {
     stackTilt: -0.14,
     lids: { up: 70 * DEG, low: 36 * DEG },
     sleepy: 0,
-    ear: at(0.33, 0.28, 1.2),
+    ear: at(0.25, 0.12, 1.24),
+    stem: at(0.66, 0.5, -0.5),
     bow: 0,
+    tilt: -0.1,
     eyes: 1.51,
     fur: { length: 1, droop: 0.4, bright: 1.2 },
     fidget: 1.2,

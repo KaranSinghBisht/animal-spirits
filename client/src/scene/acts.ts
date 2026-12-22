@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { Card } from './cards';
 import { closeOn, SHOTS } from './camera';
 import { linear, outCubic, smooth } from './motion';
-import { around, FELT, SEATS } from './places';
+import { around, FELT, PILE, SEATS } from './places';
 import type { Asset, Player, Seat, View } from './types';
 import type { World } from './world';
 
@@ -113,7 +113,7 @@ export async function sweep(world: World): Promise<void> {
   const cards = world.pile.splice(0);
   world.last = [];
   if (cards.length === 0) return;
-  dealer.reach('L', new Vector3(0, FELT + 0.12, 0));
+  dealer.reach('L', PILE.clone().setY(FELT + 0.12));
   world.audio.play('cards');
   await motion.wait(200);
   const to = dealer.gloves.L.getWorldPosition(new Vector3());
@@ -145,9 +145,9 @@ export async function play(world: World, seatFrom: Seat, count: number, position
   await Promise.all(cards.map(async (card, i) => {
     await world.motion.wait(i * 120);
     world.audio.play('card');
-    const layer = FELT + 0.004 + (world.pile.length + i) * 0.0022;
-    const to = new Vector3((Math.random() - 0.5) * 0.13, layer, (Math.random() - 0.5) * 0.09);
-    await fly(world, card, to, FLAT_DOWN, (Math.random() - 0.5) * 2.4, 460, 0.12);
+    const apart = (i - (cards.length - 1) / 2) * 0.075;
+    const to = PILE.clone().add(new Vector3(apart + (Math.random() - 0.5) * 0.05, (world.pile.length + i) * 0.0022, (Math.random() - 0.5) * 0.05));
+    await fly(world, card, to, FLAT_DOWN, (Math.random() - 0.5) * 0.9, 460, 0.12);
     if (card.kind === undefined || seatFrom === 0) card.hide();
   }));
   world.pile.push(...cards);
@@ -206,7 +206,7 @@ export async function accuse(world: World, by: Seat, against: Seat): Promise<voi
 export async function flip(world: World, kinds: Asset[], lied: boolean): Promise<void> {
   const { motion, dealer } = world;
   const cards = world.last.slice(0, kinds.length);
-  while (cards.length < kinds.length) cards.push(spare(world, new Vector3(0, FELT + 0.02, 0)));
+  while (cards.length < kinds.length) cards.push(spare(world, PILE.clone().setY(FELT + 0.02)));
   for (const card of cards) if (!world.pile.includes(card)) world.pile.push(card);
   const middle = new Vector3(0, 1.08, 0.02);
   const seated = world.view === 'seat';
@@ -239,7 +239,7 @@ export async function flip(world: World, kinds: Asset[], lied: boolean): Promise
   dealer.reach('R', null);
   dealer.tip.goal = 0;
   for (const card of cards) card.lay();
-  void Promise.all(cards.map((card, i) => fly(world, card, new Vector3((i - (cards.length - 1) / 2) * 0.12, FELT + 0.03 + i * 0.002, 0.04), FLAT_UP, (Math.random() - 0.5) * 0.4, 380, 0.05).then(() => card.stain(null))));
+  void Promise.all(cards.map((card, i) => fly(world, card, new Vector3(PILE.x + (i - (cards.length - 1) / 2) * 0.12, FELT + 0.03 + i * 0.002, PILE.z), FLAT_UP, (Math.random() - 0.5) * 0.4, 380, 0.05).then(() => card.stain(null))));
   dealer.fan(1);
   await motion.wait(240);
   relax(world);

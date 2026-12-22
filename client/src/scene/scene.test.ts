@@ -1,22 +1,53 @@
-import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { Actor, type Model } from './actor';
 import { BUILDS } from './animals';
 import { fanSpot } from './cards';
 import { Limb } from './limb';
 import { Motion, Spring } from './motion';
 import { around, facing, FELT, HAT_SIZE, HAT_SPOT, SEAT_ANGLE, SEATS } from './places';
-import { ANIMALS } from './types';
+import { ANIMALS, type Animal } from './types';
 
 const speck = (): BufferGeometry => new BufferGeometry().setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
 
+/** Where each model's neck joins its body, as exported from Blender. */
+const HEADS: Record<Animal, Vector3> = {
+  crab: new Vector3(0, 1.24, -0.06), swan: new Vector3(0, 1.1, -0.03), bear: new Vector3(0, 1.2, 0.03), bull: new Vector3(0, 1.22, 0.02),
+};
+
+/** An animal with the right joints and nothing on them. */
+const plain = (animal: Animal): Model => {
+  const { arms } = BUILDS[animal];
+  const part = (pivot: Vector3): { geometry: BufferGeometry; pivot: Vector3 } => ({ geometry: speck(), pivot });
+  const names: Array<[string, Vector3]> = [['head', HEADS[animal]], ['eyeL', HEADS[animal]], ['eyeR', HEADS[animal]], ['armL', arms.L.shoulder], ['armR', arms.R.shoulder]];
+  const parts = new Map(names.map(([name, pivot]) => [`${animal}_${name}`, part(pivot)]));
+  return { parts, skin: { solid: new MeshBasicMaterial() } } as unknown as Model;
+};
+
+const settle = (actor: Actor): void => {
+  for (let i = 0; i < 180; i += 1) actor.update(1 / 60, i / 60);
+  actor.root.updateMatrixWorld(true);
+};
+
 describe('arms', () => {
-  it.each(ANIMALS)('the %s can bring its phone hand to its ear', (animal) => {
-    const { arms, ear } = BUILDS[animal];
-    const limb = new Limb(speck(), arms.R);
-    limb.target.copy(ear).sub(arms.R.shoulder);
-    limb.solve(1);
-    limb.upper.updateMatrixWorld(true);
-    expect(limb.hand.getWorldPosition(new Vector3()).distanceTo(limb.target)).toBeLessThan(0.12);
+  it.each(ANIMALS)('the %s holds the wide end of a receiver to its ear, and the hand reaches it', (animal) => {
+    const build = BUILDS[animal];
+    const actor = new Actor(animal, plain(animal));
+    actor.life = 0;
+    actor.pose.pitch.goal = build.bow;
+    actor.pose.roll.goal = build.tilt;
+    const receiver = new Object3D();
+    receiver.scale.setScalar(1.7);
+    settle(actor);
+    const ear = actor.atEar(1.7);
+    receiver.position.copy(ear.position);
+    receiver.quaternion.copy(ear.turn);
+    actor.head.attach(receiver);
+    actor.carrying = receiver;
+    settle(actor);
+    const wideEnd = receiver.localToWorld(new Vector3(0, -0.07, 0));
+    expect(wideEnd.distanceTo(actor.head.localToWorld(build.ear.clone().sub(HEADS[animal])))).toBeLessThan(0.005);
+    expect(actor.limbs.R.hand.getWorldPosition(new Vector3()).distanceTo(receiver.getWorldPosition(new Vector3()))).toBeLessThan(0.14);
   });
 
   it('stays bent the way it was modelled when it has nowhere to go', () => {

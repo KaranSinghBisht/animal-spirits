@@ -31,7 +31,7 @@ export function Lobby({ bar }: { bar: Bar | null }) {
 function Rules() {
   return (
     <ol className="rules">
-      <li>Each round the table names one card, like <b>Bitcoin</b>. On your turn, put one or two cards face down and say that’s what they are. <b>You can lie.</b> Cash counts as anything.</li>
+      <li>Each round the table asks for one card, like <b>Bitcoin</b>: whichever price just moved most. On your turn, put one or two cards face down and say that’s what they are. <b>You can lie.</b> Cash counts as anything.</li>
       <li>The next animal plays on, or <b>calls you a liar</b>. On a call, the cards are turned over.</li>
       <li>If it was a lie, the liar has to <b>answer the phone</b>. If it was true, the caller does. One time in three the floor opens and that animal is out. Each phone makes its next one riskier.</li>
       <li>The cards are tokens: SOL, Bitcoin, Ether, gold and cash. The <b>last animal sitting</b> takes all twenty.</li>

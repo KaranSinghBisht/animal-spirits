@@ -6,14 +6,16 @@ const TICKERS = ['SOL', 'BTC', 'ETH', 'GOLD'];
 
 export function Hud() {
   const { asset, table, caption, peeking } = useScreen();
+  const moves = table?.moves ?? [];
+  const moved = asset !== null && (moves[asset] ?? 0) !== 0;
   return (
     <>
       <header className="wanted">
         {asset !== null && (
           <>
-            <span>The table wants</span>
+            <span>{moved ? 'The market picked' : 'The table wants'}</span>
             <strong key={table?.round}>{ASSET_NAME[assetAt(asset)]}</strong>
-            {(table?.round ?? 0) > 1 && <Movers asset={asset} moves={table?.moves ?? []} />}
+            <Movers asset={asset} moves={moves} />
           </>
         )}
       </header>
@@ -23,16 +25,17 @@ export function Hud() {
   );
 }
 
-/** Live Pyth prices, read on the rollup: what moved since the last round. The biggest mover gets called. */
+/** Live Pyth prices, read on the rollup: what moved since the last round, or since the table opened. The biggest mover gets called, but never twice running. */
 function Movers({ asset, moves }: { asset: number; moves: number[] }) {
   if (moves.every((move) => move === 0)) return null;
+  const size = (index: number): number => Math.abs(moves[index] ?? 0);
   return (
-    <ul className="movers" title="Price change since the last round, from Pyth">
+    <ul className="movers" title="Price change since the last round (or since you sat down), from Pyth">
       {TICKERS.map((name, index) => {
         const move = moves[index] ?? 0;
         return (
           <li key={name} className={index === asset ? 'called' : ''}>
-            {name} <b>{move < 0 ? '▼' : '▲'}{(Math.abs(move) / 10_000).toFixed(3)}%</b>
+            {name} <b>{move < 0 ? '▼' : '▲'}{(Math.abs(move) / 10_000).toFixed(3)}%</b>{size(index) > size(asset) && <i> last round’s</i>}
           </li>
         );
       })}

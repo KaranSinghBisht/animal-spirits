@@ -51,6 +51,8 @@ export class Limb {
   readonly rest: Vector3;
   /** Extra turn of the hand, on top of following the forearm. */
   readonly twist = new Quaternion();
+  /** How much longer than modelled the arm may grow to reach its target. */
+  stretch = 1;
   private readonly elbow: Vector3;
   private readonly lengths: [number, number];
   private readonly restUpper: Vector3;
@@ -75,8 +77,11 @@ export class Limb {
 
   /** Bends the arm so the wrist meets `target`; the hand keeps the turn it had at rest unless twisted. */
   solve(outward: number): void {
-    const [a, b] = this.lengths;
-    const reach = clamp(this.target.length(), 0.08, a + b - 0.004);
+    const full = this.lengths[0] + this.lengths[1] - 0.004;
+    const grown = clamp(this.target.length() / full, 1, this.stretch);
+    const [a, b] = this.lengths.map((length) => length * grown) as [number, number];
+    this.upper.scale.setScalar(grown);
+    const reach = clamp(this.target.length(), 0.08, full * grown);
     const aim = this.target.clone().normalize();
     const pole = new Vector3(outward * 0.8, -1, 0.25);
     pole.addScaledVector(aim, -pole.dot(aim)).normalize();

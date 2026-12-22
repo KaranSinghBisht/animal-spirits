@@ -43,6 +43,12 @@ const newPose = (): Pose => ({
 
 const LAYERS = 16;
 const HIP = 0.55;
+/** From the middle of the receiver to its wide end. */
+const FLARE = 0.07;
+/** From the wrist to the middle of the fist. */
+const FIST = 0.07;
+/** How far down the stem the fist closes, so the wide end stays in sight. */
+const GRIP = new Vector3(0, 0.03, 0);
 
 /** One of the four players: a body, a head that looks around, two arms that reach, a face and a hat. */
 export class Actor {
@@ -57,6 +63,8 @@ export class Actor {
   readonly grips: Record<Side, Group> = { L: new Group(), R: new Group() };
   readonly armGroups: Record<Side, Group> = { L: new Group(), R: new Group() };
   readonly handGoal: Record<Side, Vector3>;
+  /** While it carries something, the right hand stays on it, stretching if it must. */
+  carrying: Object3D | null = null;
   private readonly home: Record<Side, Vector3>;
   readonly handSpeed: Record<Side, number> = { L: 11, R: 11 };
   private readonly eyes: Partial<Record<Side, Group>> = {};
@@ -176,6 +184,20 @@ export class Actor {
     this.pose.pitch.goal = clamp(Math.atan2(local.y - 0.2, Math.hypot(local.x, local.z)) * 0.7 * amount, -0.5, 0.45);
   }
 
+  /** Where a receiver goes when it is at the ear: the wide end on the head, the stem in the fist. */
+  atEar(size: number): { position: Vector3; turn: Quaternion } {
+    this.head.updateWorldMatrix(true, false);
+    const stem = this.build.stem.clone().normalize().transformDirection(this.head.matrixWorld);
+    const position = this.head.localToWorld(this.build.ear.clone().sub(this.headAt)).addScaledVector(stem, FLARE * size);
+    return { position, turn: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), stem) };
+  }
+
+  private follow(thing: Object3D): void {
+    const goal = this.torso.worldToLocal(thing.localToWorld(GRIP.clone())).sub(this.armGroups.R.position);
+    this.handGoal.R.copy(goal).setLength(Math.max(0.1, goal.length() - FIST));
+    this.handSpeed.R = 22;
+  }
+
   /** First person: only your own arms are drawn, held up into view. */
   setOnlyArms(on: boolean): void {
     this.head.visible = !on;
@@ -194,6 +216,8 @@ export class Actor {
     this.torso.rotation.set(-pose.lean.value + drift(now * 0.5, seed) * 0.012 * calm, pose.twist.value, drift(now * 0.4, seed + 3) * 0.012 * calm);
     this.head.rotation.set(pose.pitch.value + drift(now * 0.8, seed + 5) * 0.03 * calm, pose.yaw.value + drift(now * 0.6, seed + 9) * 0.05 * calm, pose.roll.value + drift(now * 0.5, seed + 2) * 0.03 * calm, 'YXZ');
     this.updateFace(now);
+    if (this.carrying) this.follow(this.carrying);
+    this.limbs.R.stretch += ((this.carrying ? 1.7 : 1) - this.limbs.R.stretch) * (1 - Math.exp(-dt * 10));
     for (const side of ['L', 'R'] as const) {
       const limb = this.limbs[side];
       limb.target.lerp(this.handGoal[side], 1 - Math.exp(-dt * this.handSpeed[side]));

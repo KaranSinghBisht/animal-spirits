@@ -4,12 +4,18 @@ import { closeOn, LAST_SHOT, overShoulder, SHOTS, type Shot } from './camera';
 import { inQuad, linear, mix, smooth } from './motion';
 import { around, FELT, HAT_SIZE, HAT_SPOT, SEAT_ANGLE } from './places';
 import { relax, sweep } from './acts';
+import { HOOK, type Phone } from './phone';
 import type { Place } from './place';
 import type { Seat } from './types';
 import type { World } from './world';
 
 /** Your own phone, right in front of you. */
 const YOUR_PHONE: Shot = { from: around(SEAT_ANGLE[0], 1.3, 1.42, 0.12), to: around(SEAT_ANGLE[0], 0.66, 0.92, 0.3), wide: 56 };
+
+/** Receivers grow a little on the way up, so they read from across the table. */
+const HELD_SIZE = 1.7;
+/** How far each seat turns so that you see the phone and not the back of a head. */
+const TOWARD_YOU: Record<Seat, number> = { 0: 0, 1: 0, 2: 0.15, 3: 0.62 };
 
 function brace(actor: Actor): void {
   actor.life = 0.2;
@@ -48,38 +54,78 @@ async function lift(world: World, place: Place, actor: Actor): Promise<void> {
   const { motion, audio } = world;
   const { phone } = place;
   actor.pose.lean.goal = place.seat === 0 ? 0 : 0.16;
+  const yours = place.seat === 0 && world.view === 'seat';
   const hook = phone.receiver.getWorldPosition(new Vector3());
-  actor.reach('R', actor.torso.worldToLocal(hook.clone()).add(new Vector3(0, 0.55, 0.06)), 13);
+  if (yours) actor.reach('R', actor.torso.worldToLocal(hook.clone()).add(new Vector3(0, 0.55, 0.06)), 13);
+  else actor.carrying = phone.receiver;
   await motion.wait(420);
   phone.setRinging(false);
   audio.halt('ring');
   audio.play('receiver');
   phone.lift();
-  const start = phone.receiver.getWorldPosition(new Vector3());
   actor.pose.lean.goal = 0;
-  actor.pose.yaw.goal = 0;
+  actor.pose.yaw.goal = TOWARD_YOU[place.seat];
   actor.pose.pitch.goal = actor.build.bow;
-  actor.pose.roll.goal = -0.14;
-  const yours = place.seat === 0 && world.view === 'seat';
-  // Yours goes to your own ear, which is beside the camera, and you look up at everyone looking at you.
-  actor.reach('R', actor.build.ear.clone().add(yours ? new Vector3(0.62, -0.02, 0.12) : new Vector3(0.07, -0.06, -0.05)), 12);
-  if (yours) void world.rig.go(SHOTS.seat, 900);
+  actor.pose.roll.goal = actor.build.tilt;
   world.loose.attach(phone.receiver);
-  const turn = phone.receiver.quaternion.clone();
+  if (yours) await toYourEar(world, phone, actor);
+  else await toEar(world, phone, actor);
+}
+
+/** The wide end goes to the ear and the hand comes along on the stem. From then on it moves with the head. */
+async function toEar(world: World, phone: Phone, actor: Actor): Promise<void> {
+  const { receiver } = phone;
+  const [from, turn] = [receiver.position.clone(), receiver.quaternion.clone()];
+  await world.motion.tween(620, (t) => {
+    const size = 1 + (HELD_SIZE - 1) * t;
+    const ear = actor.atEar(size);
+    receiver.position.lerpVectors(from, ear.position, t);
+    receiver.position.y += Math.sin(Math.PI * t) * 0.05;
+    receiver.quaternion.slerpQuaternions(turn, ear.turn, t);
+    receiver.scale.setScalar(size);
+  }, smooth);
+  actor.head.attach(receiver);
+}
+
+/** Yours goes to your own ear, which is beside the camera, and you look up at everyone looking at you. */
+async function toYourEar(world: World, phone: Phone, actor: Actor): Promise<void> {
+  const { receiver } = phone;
+  const [from, turn] = [receiver.position.clone(), receiver.quaternion.clone()];
+  actor.reach('R', new Vector3(0.95, 1.18, -0.16), 12);
+  void world.rig.go(SHOTS.seat, 900);
   const upright = actor.root.getWorldQuaternion(turn.clone()).multiply(new Quaternion().setFromEuler(new Euler(-0.35, 0, 0.3)));
-  await motion.tween(480, (t) => {
-    phone.receiver.position.lerpVectors(start, heldAt(actor), t);
-    phone.receiver.position.y += Math.sin(Math.PI * t) * 0.05;
-    phone.receiver.quaternion.slerpQuaternions(turn, upright, t);
-    phone.receiver.scale.setScalar(yours ? 1 : 1 + 0.7 * t);
+  await world.motion.tween(480, (t) => {
+    receiver.position.lerpVectors(from, inFist(actor), t);
+    receiver.position.y += Math.sin(Math.PI * t) * 0.05;
+    receiver.quaternion.slerpQuaternions(turn, upright, t);
   }, smooth);
 }
 
-/** Where the lifted receiver is: in the animal's fist. */
-function heldAt(actor: Actor): Vector3 {
+/** In your own fist, as you see it from behind. */
+function inFist(actor: Actor): Vector3 {
   const palm = actor.limbs.R.hand.localToWorld(new Vector3(-0.05, 0.02, -0.065));
   const forward = new Vector3(0, 0.015, -0.115).applyQuaternion(actor.root.getWorldQuaternion(new Quaternion()));
   return palm.add(forward);
+}
+
+/** Moves a receiver through the open air, turning and shrinking back to its own size. */
+async function carry(world: World, phone: Phone, to: Vector3, turn: Quaternion, ms: number, ease: (t: number) => number): Promise<void> {
+  const { receiver } = phone;
+  world.loose.attach(receiver);
+  const [from, start, size] = [receiver.position.clone(), receiver.quaternion.clone(), receiver.scale.x];
+  await world.motion.tween(ms, (t) => {
+    receiver.position.lerpVectors(from, to, t);
+    receiver.quaternion.slerpQuaternions(start, turn, t);
+    receiver.scale.setScalar(mix(size, 1, t));
+  }, ease);
+}
+
+/** Nobody is holding it any more: it lands on its side next to its phone. */
+async function dropReceiver(world: World, phone: Phone): Promise<void> {
+  const side = phone.root.getWorldQuaternion(new Quaternion()).multiply(new Quaternion().setFromEuler(new Euler(0, 0.5, Math.PI / 2)));
+  await carry(world, phone, phone.root.localToWorld(new Vector3(-0.13, 0.026, 0.13)), side, 430, inQuad);
+  world.audio.play('receiver');
+  phone.leave();
 }
 
 /** One eye blinks, then the other. Then: wrong number, or the floor opens. */
@@ -110,10 +156,9 @@ async function relief(world: World, place: Place): Promise<void> {
     actor.pose.pitch.goal = 0.16;
   }
   await motion.wait(520);
+  await carry(world, phone, phone.root.localToWorld(HOOK.clone()), phone.root.getWorldQuaternion(new Quaternion()), 460, smooth);
+  if (actor) actor.carrying = null;
   actor?.rest('R');
-  const from = phone.receiver.position.clone();
-  const home = phone.root.localToWorld(new Vector3(-0.05, 0.16, 0));
-  await motion.tween(360, (t) => phone.receiver.position.lerpVectors(from, home, t), smooth);
   audio.play('receiver');
   phone.hang();
   resume(world);
@@ -141,13 +186,13 @@ async function fall(world: World, place: Place): Promise<void> {
   const hat = actor.loseHat(world.stage.scene);
   place.hat = hat;
   const landed = drop(world, place, hat);
-  void motion.tween(300, (t) => { phone.receiver.position.y -= 0.02 * t; }, linear);
+  actor.carrying = null;
+  void dropReceiver(world, phone);
   await motion.tween(560, (t) => { place.falling.position.y = -3.4 * t; }, inQuad);
   world.rig.shake = 0;
   audio.play('whistle');
   place.falling.visible = false;
   leave(world, place);
-  phone.hang();
   await motion.wait(700);
   place.hole.visible = false;
   audio.play('gasp');

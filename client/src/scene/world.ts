@@ -159,7 +159,7 @@ export class World {
     this.table.update(now, dt);
     this.room.crowd.update(dt, now);
     this.yours.update(dt);
-    this.yours.root.position.copy(at(0, -0.9, 1.28)).y += this.dip.update(dt) + Math.sin(now * 1.3) * 0.002;
+    this.yours.root.position.copy(at(0, -0.9, 1.25)).y += this.dip.update(dt) + Math.sin(now * 1.3) * 0.002;
     const me = this.places[0].actor;
     if (me && !this.places[0].out && this.view === 'seat') me.pose.rise.goal = this.dip.goal * 0.5;
     this.rig.update(dt, now);
