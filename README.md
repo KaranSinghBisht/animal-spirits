@@ -3,7 +3,7 @@
 **A bar where four animals bluff with tokens, dealt by MagicBlock's private rollup.** Everyone holds five cards, every card
 is a token, and the last animal still sitting takes all twenty.
 
-**Play it: [animalspirits.vercel.app](https://animalspirits.vercel.app)**
+**Play it: [animalspirits.vercel.app](https://animalspirits.vercel.app)** · **Watch the film: [2:26 on YouTube](https://youtu.be/FyIHu2vNT28)**
 
 ![Four animals and the dealer at the table](client/public/share.jpg)
 
