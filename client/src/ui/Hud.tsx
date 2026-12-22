@@ -63,9 +63,9 @@ function Seats() {
 function Phones({ answered }: { answered: number }) {
   const left = CALLS - answered;
   return (
-    <span className="phones" title={left === 1 ? 'If this phone rings again, the floor opens' : `If this phone rings, the floor opens one time in ${left}`}>
+    <span className="phones" title={left <= 1 ? 'If this phone rings again, the floor opens' : `If this phone rings, the floor opens one time in ${left}`}>
       {Array.from({ length: CALLS }, (_, index) => <i key={index} className={index < answered ? 'out' : ''} />)}
-      <em>{left === 1 ? 'next phone: out' : `next phone: 1 in ${left}`}</em>
+      <em>{left <= 1 ? 'next phone: out' : `next phone: 1 in ${left}`}</em>
     </span>
   );
 }
