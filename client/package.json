@@ -1,0 +1,48 @@
+{
+  "name": "animal-spirits-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "setup": "esbuild scripts/setup.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/setup.cjs && node node_modules/.cache/setup.cjs",
+    "live": "esbuild scripts/live.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/live.cjs && node node_modules/.cache/live.cjs",
+    "spy": "esbuild scripts/spy.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/spy.cjs && node node_modules/.cache/spy.cjs",
+    "broke": "esbuild scripts/broke.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/broke.cjs && node node_modules/.cache/broke.cjs",
+    "duel": "esbuild scripts/duel.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/duel.cjs && node node_modules/.cache/duel.cjs"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@fontsource/alegreya-sans": "5.3.1",
+    "@fontsource/limelight": "5.3.1",
+    "@fontsource/special-elite": "5.3.1",
+    "@magicblock-labs/ephemeral-rollups-sdk": "0.17.3",
+    "@noble/hashes": "1.8.0",
+    "@solana/web3.js": "1.98.4",
+    "buffer": "6.0.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "three": "0.180.0",
+    "tweetnacl": "1.0.3",
+    "zustand": "5.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@types/three": "0.180.0",
+    "@vitejs/plugin-react": "4.3.4",
+    "esbuild": "0.25.12",
+    "typescript": "5.8.3",
+    "vite": "6.4.3",
+    "vitest": "3.2.4"
+  },
+  "overrides": {
+    "rpc-websockets": {
+      "uuid": "11.1.0"
+    }
+  }
+}

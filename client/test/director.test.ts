@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EVENT, type HandState, NONE, PHASE, type TableState } from '../src/chain/state';
+import { Director } from '../src/play/director';
+import { blank, useScreen } from '../src/play/store';
+import type { Bar } from '../src/scene/types';
+
+const acts: string[] = [];
+const act = (name: string) => vi.fn(async (...args: unknown[]) => void acts.push(`${name} ${JSON.stringify(args)}`));
+const bar = Object.fromEntries(
+  ['deal', 'play', 'accuse', 'flip', 'ring', 'answer', 'win', 'turn', 'tell', 'callAsset', 'setHonest', 'setSelected', 'setSpeed'].map((name) => [name, act(name)]),
+) as unknown as Bar;
+
+const hand: HandState = { round: 1, cards: [2, 0, 4, 1, 3], left: 31 };
+const table = (change: Partial<TableState>): TableState => ({
+  phase: PHASE.turn, animals: [3, 2, 0, 1], alive: [true, true, true, true], cards: [5, 5, 5, 5], calls: [0, 0, 0, 0], out: [0, 0, 0, 0],
+  round: 1, asset: 2, turn: 0, lastSeat: NONE, lastCount: 0, claimed: 0, ringing: NONE, winner: NONE, settled: false, nextAt: 0, prices: [], moves: [0, 0, 0, 0],
+  commitment: new Uint8Array(32), vrf: new Uint8Array(32), salt: new Uint8Array(32), events: [], host: null as never, ...change,
+});
+const event = (no: number, kind: number, seat: number, a = 0, b = 0, c = 0) => ({ no, kind, seat, a, b, c });
+const quiet = () => new Promise((done) => setTimeout(done, 5));
+
+describe('the director', () => {
+  beforeEach(() => {
+    acts.length = 0;
+    useScreen.getState().set({ ...blank(), animals: ['crab', 'swan', 'bear', 'bull'] });
+  });
+
+  it('shows a deal, then hands over the turn with honest cards marked', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    director.take(table({ events: [event(0, EVENT.deal, 0, 2, 1)] }));
+    await quiet();
+    expect(useScreen.getState().yourMove).toBe(true);
+    expect(acts).toContain('deal [[5,5,5,5],["ETH","SOL","CASH","BTC","GOLD"]]');
+    expect(acts.at(-1)).toBe('setHonest [[0,2]]');
+  });
+
+  it('never replays an event it has already shown', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    const deal = event(0, EVENT.deal, 0, 2, 1);
+    director.take(table({ events: [deal] }));
+    await quiet();
+    director.take(table({ turn: 1, events: [deal, event(1, EVENT.play, 0, 2, 0b101)] }));
+    await quiet();
+    expect(acts.filter((line) => line.startsWith('deal'))).toHaveLength(1);
+    expect(acts).toContain('play [0,2,[0,2]]');
+    expect(useScreen.getState()).toMatchObject({ yourMove: false, counts: [3, 5, 5, 5] });
+  });
+
+  it('waits for a late hand instead of showing the last round’s cards', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    director.take(table({ round: 2, events: [event(5, EVENT.deal, 0, 2, 2)] }));
+    await quiet();
+    expect(acts.some((line) => line.startsWith('deal'))).toBe(false);
+    director.takeHand({ round: 2, cards: [1, 1, 1, 1, 1], left: 31 });
+    await vi.waitFor(() => expect(acts).toContain('deal [[5,5,5,5],["BTC","BTC","BTC","BTC","BTC"]]'));
+  });
+
+  it('puts every card you still hold back in your hand after a refresh', async () => {
+    const director = new Director(bar, () => undefined);
+    await director.rejoin(table({ cards: [4, 5, 3, 5] }), { ...hand, left: 0b11110 });
+    expect(acts).toContain('deal [[5,5,3,5],["ETH","SOL","CASH","BTC","GOLD"]]');
+    expect(acts).toContain('play [0,1,[0]]');
+    expect(useScreen.getState()).toMatchObject({ yourMove: true, counts: [4, 5, 3, 5] });
+  });
+
+  it('ends the game once, after the last fall has been shown', async () => {
+    const ended = vi.fn();
+    const director = new Director(bar, ended);
+    director.take(table({
+      phase: PHASE.over, winner: 0, alive: [true, false, false, false],
+      events: [event(0, EVENT.answer, 3, 1, 2), event(1, EVENT.win, 0)],
+    }));
+    await quiet();
+    expect(acts.filter((line) => /^(answer|win)/.test(line))).toEqual(['answer [3,true]', 'win [0]']);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(useScreen.getState().alive[3]).toBe(false);
+  });
+});

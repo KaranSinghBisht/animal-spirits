@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+.env*
+!.env.example
+.secrets/
+*keypair*.json
+.omc/
+.vercel

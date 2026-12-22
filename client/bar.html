@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Bar test bench</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0a0607; color: #eadfc4; font: 13px system-ui; }
+      #bar { position: fixed; inset: 0; }
+      #panel { position: fixed; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 420px; opacity: .85; }
+      body.bare #panel { display: none; }
+      button, select { font: inherit; padding: 3px 7px; }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="panel"><select id="who"><option>0</option><option>1</option><option selected>2</option><option>3</option></select></div>
+    <script type="module" src="/src/scene/demo.ts"></script>
+  </body>
+</html>
