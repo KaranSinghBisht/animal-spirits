@@ -3,7 +3,11 @@ export type Sound = (typeof SOUNDS)[number];
 
 const LEVEL: Partial<Record<Sound, number>> = { band: 0.42, murmur: 0.3, ring: 0.7, card: 0.6, cards: 0.7, glass: 0.4, gasp: 0.6 };
 
-/** The bar's sound. Waits for the first click, and a missing file is simply silent. */
+const LOOPS: readonly Sound[] = ['murmur', 'band'];
+/** iPhones only allow sound once a finger lifts, everything else already when it lands. */
+const WAKERS = ['pointerdown', 'pointerup', 'keydown'] as const;
+
+/** The bar's sound. Waits for the first click, rests while the page is hidden, and a missing file is simply silent. */
 export class Audio {
   private context?: AudioContext;
   private master?: GainNode;
@@ -11,11 +15,18 @@ export class Audio {
   private readonly buffers = new Map<Sound, AudioBuffer>();
   private readonly playing = new Map<Sound, AudioBufferSourceNode>();
   private on = true;
-  private readonly wake = (): void => void this.start();
+  private readonly wake = (): void => {
+    if (!this.context) void this.start();
+    else if (this.context.state !== 'running') void this.context.resume().catch(() => undefined);
+  };
+  private readonly rest = (): void => {
+    const { context } = this;
+    void (document.hidden ? context?.suspend() : context?.resume())?.catch(() => undefined);
+  };
 
   constructor() {
-    window.addEventListener('pointerdown', this.wake, { once: true });
-    window.addEventListener('keydown', this.wake, { once: true });
+    for (const event of WAKERS) window.addEventListener(event, this.wake);
+    document.addEventListener('visibilitychange', this.rest);
   }
 
   private async start(): Promise<void> {
@@ -27,9 +38,10 @@ export class Audio {
     this.master.connect(context.destination);
     this.room = context.createGain();
     this.room.connect(this.master);
-    await Promise.all(SOUNDS.map((name) => this.load(context, name)));
-    this.loop('murmur');
-    this.loop('band');
+    await Promise.all(SOUNDS.map(async (name) => {
+      await this.load(context, name);
+      if (LOOPS.includes(name)) this.loop(name);
+    }));
   }
 
   private async load(context: AudioContext, name: Sound): Promise<void> {
@@ -61,6 +73,8 @@ export class Audio {
   }
 
   play(name: Sound): void {
+    // Sounds started while the page is hidden would all go off together on the way back.
+    if (this.context?.state !== 'running') return;
     const node = this.source(name, this.master, false);
     if (node) this.playing.set(name, node);
   }
@@ -86,8 +100,8 @@ export class Audio {
   }
 
   dispose(): void {
-    window.removeEventListener('pointerdown', this.wake);
-    window.removeEventListener('keydown', this.wake);
+    for (const event of WAKERS) window.removeEventListener(event, this.wake);
+    document.removeEventListener('visibilitychange', this.rest);
     void this.context?.close();
   }
 }

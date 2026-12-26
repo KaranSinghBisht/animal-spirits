@@ -2,20 +2,24 @@ import {
   BufferAttribute,
   BufferGeometry,
   Group,
+  ImageBitmapLoader,
   type InterleavedBufferAttribute,
   Matrix4,
   Mesh,
   NoColorSpace,
   Quaternion,
   SRGBColorSpace,
-  type Texture,
+  Texture,
   TextureLoader,
   Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { pocket } from './device';
 
-const BASE = `${import.meta.env.BASE_URL}models/`;
+declare const __MODELS_VERSION__: string;
+
+const modelUrl = (path: string): string => `${import.meta.env.BASE_URL}models/${path}?v=${__MODELS_VERSION__}`;
 
 /** A movable part: its geometry sits around the point it turns about. */
 export interface Part {
@@ -60,7 +64,7 @@ function toPart(mesh: Mesh): Part {
 export async function loadParts(file: string): Promise<Parts> {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const { scene } = await loader.loadAsync(`${BASE}${file}.glb`);
+  const { scene } = await loader.loadAsync(modelUrl(`${file}.glb`));
   const parts: Parts = new Map();
   scene.updateMatrixWorld(true);
   scene.traverse((node) => {
@@ -72,8 +76,30 @@ export async function loadParts(file: string): Promise<Parts> {
   return parts;
 }
 
+/** These are 2048 across for everyone. At twice that they looked the same, side by side, and cost 128 MB more. */
+const ONE_SIZE = new Set(['bar', 'crowd']);
+
+/** Decoded away from the main thread. Left to the first frame instead, these pictures froze the page for over a second. */
+async function picture(url: string): Promise<Texture> {
+  if (typeof createImageBitmap === 'undefined') return new TextureLoader().loadAsync(url);
+  try {
+    const image = await new ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(url);
+    const texture = new Texture(image);
+    texture.needsUpdate = true;
+    // Once the graphics card has its copy, ours is only taking up memory.
+    texture.onUpdate = () => {
+      image.close();
+      texture.onUpdate = null;
+    };
+    return texture;
+  } catch {
+    return new TextureLoader().loadAsync(url);
+  }
+}
+
 export async function loadTexture(file: string, colour: boolean): Promise<Texture> {
-  const texture = await new TextureLoader().loadAsync(`${BASE}${file}.webp`);
+  const small = pocket() && !ONE_SIZE.has(file);
+  const texture = await picture(modelUrl(`${small ? 'small/' : ''}${file}.webp`));
   texture.flipY = false;
   texture.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
   texture.anisotropy = 8;

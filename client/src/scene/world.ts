@@ -16,7 +16,7 @@ import { Quality } from './quality';
 import { loadSkin } from './skin';
 import { Stage } from './stage';
 import { Table } from './table';
-import { ANIMALS, type Animal, type Asset, type Player, type Seat, type View } from './types';
+import { ANIMALS, type Animal, type Asset, type BarOptions, type Player, type Seat, type View } from './types';
 
 const HOUSE: readonly Animal[] = ['crab', 'swan', 'bear', 'bull'];
 
@@ -54,9 +54,9 @@ export class World {
   used = false;
   readonly quality: Quality;
 
-  constructor(host: HTMLElement) {
-    this.stage = new Stage(host);
-    this.quality = new Quality(this, host.dataset.quality === 'full');
+  constructor(host: HTMLElement, { lost, lite }: BarOptions = {}) {
+    this.stage = new Stage(host, lost);
+    this.quality = new Quality(this, host.dataset.quality === 'full', lite);
     this.rig = new CameraRig(this.stage.camera, this.motion, (wide) => this.stage.lens(wide));
   }
 
@@ -66,6 +66,8 @@ export class World {
     const { scene } = this.stage;
     this.room = room;
     scene.add(room.root, this.board.mesh);
+    await this.stage.fill();
+    if (this.gone) return new Promise(() => undefined);
     this.stage.bakeSurroundings(at(0, 0, 1.45));
     const kit: Kit = { models: Object.fromEntries(ANIMALS.map((a, i) => [a, models[i]])) as Record<Animal, Model>, props, printer: this.printer };
     this.table = new Table(props.parts, props.skin);
@@ -74,6 +76,9 @@ export class World {
     scene.add(this.table.root, this.dealer.root, this.pot.root, this.loose, this.yours.root);
     this.fill(HOUSE.map((animal) => ({ animal, hats: [] })));
     this.idle();
+    this.quality.begin();
+    await this.stage.fill();
+    if (this.gone) return;
     await this.stage.warm();
     if (!this.gone) await this.start();
   }

@@ -12,14 +12,15 @@
     "live": "esbuild scripts/live.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/live.cjs && node node_modules/.cache/live.cjs",
     "spy": "esbuild scripts/spy.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/spy.cjs && node node_modules/.cache/spy.cjs",
     "broke": "esbuild scripts/broke.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/broke.cjs && node node_modules/.cache/broke.cjs",
-    "duel": "esbuild scripts/duel.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/duel.cjs && node node_modules/.cache/duel.cjs"
+    "duel": "esbuild scripts/duel.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/duel.cjs && node node_modules/.cache/duel.cjs",
+    "crowd": "esbuild scripts/crowd.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/crowd.cjs && node node_modules/.cache/crowd.cjs",
+    "visitors": "esbuild scripts/visitors.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/visitors.cjs && node node_modules/.cache/visitors.cjs"
   },
   "dependencies": {
     "@coral-xyz/anchor": "0.32.1",
     "@fontsource/alegreya-sans": "5.3.1",
     "@fontsource/limelight": "5.3.1",
     "@fontsource/special-elite": "5.3.1",
-    "@magicblock-labs/ephemeral-rollups-sdk": "0.17.3",
     "@noble/hashes": "1.8.0",
     "@solana/web3.js": "1.98.4",
     "buffer": "6.0.3",

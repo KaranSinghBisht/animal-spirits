@@ -7,8 +7,13 @@
   .phones em, .movers, .seats .dare { display: none; }
   .wanted { top: 58px; }
   .wanted strong { font-size: 34px; }
-  .caption { font-size: 17px; top: 178px; padding: 7px 14px; }
-  .moves { right: 50%; transform: translateX(50%); bottom: 12px; }
+  .caption, .moves .hint { font-size: 17px; top: 178px; padding: 7px 14px; }
+  /* On your turn the advice takes the caption's place, so nothing lies on top of your cards. */
+  .app:has(.moves) .caption { display: none; }
+  .moves .hint { position: fixed; left: 50%; translate: -50% 0; width: max-content; max-width: 92vw; text-align: center; }
+  .moves .hint ~ .hint { top: auto; bottom: 74px; }
+  /* No transform here: it would pin the advice to this box instead of the screen. */
+  .moves { left: 6vw; right: 6vw; width: auto; bottom: 12px; }
   .moves .row { grid-auto-flow: column; }
   .moves .plate, .moves .call { font-size: 15px; padding: 13px 8px 11px; }
   .animals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }

@@ -57,4 +57,13 @@ export interface Bar {
   dispose(): void;
 }
 
-export type CreateBar = (host: HTMLElement) => Bar;
+export interface BarOptions {
+  /** Start in the lightest form, for a device that has already run out of memory. */
+  lite?: boolean;
+  /** How much of the bar has arrived, from 0 to 1. */
+  opening?(share: number): void;
+  /** The browser took the graphics away, usually to free memory. Nothing more will be drawn. */
+  lost?(): void;
+}
+
+export type CreateBar = (host: HTMLElement, options?: BarOptions) => Bar;

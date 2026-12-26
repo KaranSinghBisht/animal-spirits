@@ -47,3 +47,13 @@ it('says nothing more once it has been told to stop, even if a poll was on its w
   expect(answers).toHaveLength(1);
   expect(heard).toEqual([]);
 });
+
+it('does not pile up questions while the rollup is slow, and goes on once it answers', async () => {
+  const { game, answers } = slowTable();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(answers).toHaveLength(2);
+  answers[0]?.(reply(10, 'at last'));
+  await vi.advanceTimersByTimeAsync(600);
+  expect(answers).toHaveLength(3);
+  game.unwatch();
+});

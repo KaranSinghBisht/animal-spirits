@@ -3,12 +3,14 @@ import {
   Color,
   FogExp2,
   HalfFloatType,
+  type Mesh,
   PCFSoftShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
   PointLight,
   Scene,
   SpotLight,
+  Texture,
   Vector2,
   type Vector3,
   WebGLRenderer,
@@ -52,13 +54,14 @@ export class Stage {
   private readonly watcher: ResizeObserver;
   private sharpness = 1.75;
 
-  constructor(private readonly host: HTMLElement) {
+  constructor(private readonly host: HTMLElement, private readonly lost: () => void = () => undefined) {
     this.renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = AgXToneMapping;
     this.renderer.toneMappingExposure = 1.45;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
     this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:manipulation';
+    this.renderer.domElement.addEventListener('webglcontextlost', this.lost);
     host.appendChild(this.renderer.domElement);
     this.scene.background = new Color('#0a0607');
     this.scene.fog = new FogExp2(new Color(0.075, 0.034, 0.016), 0.03);
@@ -94,6 +97,20 @@ export class Stage {
     const bounce = new PointLight('#ff9d5a', 0.5, 2.4, 1.5);
     bounce.position.copy(at(0, 0, 1.02));
     this.scene.add(bounce);
+  }
+
+  /** Hands the scene's pictures to the graphics card one at a time, with a breath between, so the page never freezes. */
+  async fill(): Promise<void> {
+    const pictures = new Set<Texture>();
+    this.scene.traverse((node) => {
+      for (const material of [(node as Mesh).material ?? []].flat()) {
+        for (const value of Object.values(material)) if (value instanceof Texture) pictures.add(value);
+      }
+    });
+    for (const picture of pictures) {
+      this.renderer.initTexture(picture);
+      await new Promise((done) => setTimeout(done));
+    }
   }
 
   /** Lights the players with a picture of the finished room, taken from the middle of the table. */
@@ -149,6 +166,8 @@ export class Stage {
   }
 
   dispose(): void {
+    // Giving the graphics back ourselves is not losing them.
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.lost);
     this.watcher.disconnect();
     this.composer.dispose();
     this.scene.environment?.dispose();

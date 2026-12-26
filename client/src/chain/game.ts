@@ -1,5 +1,5 @@
 import type { Program } from '@coral-xyz/anchor';
-import { type AccountInfo, Connection, type Keypair, PublicKey } from '@solana/web3.js';
+import { type AccountInfo, type AddressLookupTableAccount, Connection, type Keypair, PublicKey } from '@solana/web3.js';
 import { BASE_RPC, CARD_MINTS, HAT_MINTS, LOOKUP_TABLE, PROGRAM_ID, SPARE_RPC } from './config';
 import { keep } from './keep';
 import { handPda, tablePda, tokenAccount } from './pdas';
@@ -11,7 +11,12 @@ import { decodeHand, decodeTable, type HandState, PHASE, type TableState } from 
 import { Witness } from './witness';
 
 const POLL_MS = 500;
+/** A slow rollup gets asked less, not more. Two, so one lost request can't silence the page. */
+const POLLS_AT_ONCE = 2;
 const LAST_TABLE = 'animal-spirits.table';
+const START_TRIES = 4;
+const START_PATIENCE_MS = 45_000;
+const HOME_TRIES = 60;
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export interface Watcher {
@@ -30,6 +35,9 @@ export class Game {
   private rollup: Connection | null = null;
   private signedIn: Promise<Connection> | null = null;
   private stop: (() => void) | null = null;
+  private lookup: AddressLookupTableAccount | null = null;
+  /** A table we have paid for, or tried to, whose game hasn't begun. */
+  private waiting: { table: PublicKey; animals: string } | null = null;
   table: PublicKey | null = null;
   state: TableState | null = null;
   /** This browser's own notes on the game, for checking the deal afterwards. */
@@ -50,21 +58,40 @@ export class Game {
     return this.signedIn;
   }
 
+  /** After a failure, the next attempt asks for a new pass instead of trusting the old one. */
+  signOut(): void {
+    this.signedIn = null;
+  }
+
   /** One Solana transaction: the starter case, the buy-in, the table, and handing it to the rollup. */
   async sitDown(animals: number[]): Promise<PublicKey> {
+    const kept = await this.stillWaiting(animals);
+    if (kept) return this.sitAt(kept);
     const nonce = BigInt(Date.now());
     const table = tablePda(this.host, nonce);
     const instructions = await Promise.all([
       this.moves.starter(this.host), this.moves.sit(this.host, this.host, nonce, animals), this.moves.handOver(this.host, nonce),
     ]);
-    const lookup = LOOKUP_TABLE ? (await this.base.getAddressLookupTable(LOOKUP_TABLE)).value : null;
+    if (LOOKUP_TABLE) this.lookup ??= (await this.base.getAddressLookupTable(LOOKUP_TABLE)).value;
     // Remembered before it is sent: if the answer gets lost, a reload can still find a game that has begun.
     keep.set(LAST_TABLE, table.toBase58());
-    await send({ connection: this.base, signer: this.key, instructions, name: 'sit', layer: 'solana', units: 1_200_000, ...(lookup ? { lookup: [lookup] } : {}) });
+    this.waiting = { table, animals: animals.join() };
+    await send({ connection: this.base, signer: this.key, instructions, name: 'sit', layer: 'solana', units: 1_200_000, ...(this.lookup ? { lookup: [this.lookup] } : {}) });
+    return this.sitAt(table);
+  }
+
+  private sitAt(table: PublicKey): PublicKey {
     this.table = table;
     this.state = null;
     this.witness = Witness.at(table.toBase58());
     return table;
+  }
+
+  /** After a failed start, the same animals go back to the table they already paid for instead of buying another. */
+  private async stillWaiting(animals: number[]): Promise<PublicKey | null> {
+    const { waiting } = this;
+    if (waiting?.animals !== animals.join()) return null;
+    return (await this.base.getAccountInfo(waiting.table)) ? waiting.table : null;
   }
 
   /** The table this browser left behind, if its game is still going or was never paid out. */
@@ -92,7 +119,11 @@ export class Game {
   private async look(layer: Connection, key: PublicKey): Promise<{ table: TableState; hand: HandState | null } | null> {
     const [table, hand] = await layer.getMultipleAccountsInfo([key, handPda(key)]);
     if (!table?.owner.equals(PROGRAM_ID) || !table.data.length) return null;
-    return { table: decodeTable(this.program, table.data), hand: hand?.data.length ? decodeHand(this.program, hand.data) : null };
+    try {
+      return { table: decodeTable(this.program, table.data), hand: hand?.data.length ? decodeHand(this.program, hand.data) : null };
+    } catch {
+      return null; // Written by an older version of the program. It can't be played on, and must not keep anyone from a new game.
+    }
   }
 
   /** Locks the secrets, adds this browser's own 32 random bytes, and starts the clock. */
@@ -100,9 +131,26 @@ export class Game {
     const rollup = await this.signIn();
     const table = this.current();
     await this.untilThere(rollup, table);
-    const salt = crypto.getRandomValues(new Uint8Array(32));
+    // An earlier start may have landed without telling us. New bytes would make an honest deal look wrong.
+    const salt = this.witness.salt ?? crypto.getRandomValues(new Uint8Array(32));
     this.witness.sent(salt);
-    await this.onRollup('start', this.moves.start(this.host, table, salt));
+    const until = Date.now() + START_PATIENCE_MS;
+    for (let tries = 1; !(await this.begun(rollup, table)); tries += 1) {
+      try {
+        await this.onRollup('start', this.moves.start(this.host, table, salt));
+        break;
+      } catch (error) {
+        if (tries === START_TRIES || Date.now() > until) throw error;
+        await pause(400 * tries);
+      }
+    }
+    this.waiting = null;
+  }
+
+  /** A start whose answer got lost may still have worked. Asking twice would only be refused. */
+  private async begun(rollup: Connection, table: PublicKey): Promise<boolean> {
+    const info = await rollup.getAccountInfo(table).catch(() => null);
+    return info !== null && decodeTable(this.program, info.data).phase > PHASE.seated;
   }
 
   /** The rollup copies a new account in on its first read, which can take a moment. */
@@ -131,12 +179,14 @@ export class Game {
   async cashOut(): Promise<string> {
     const table = this.current();
     let home = await this.look(this.base, table);
-    if (!home) await this.onRollup('close_table', this.moves.closeTable(this.host, table));
-    for (let tries = 0; tries < 60 && home?.table.phase !== PHASE.over; tries += 1) {
+    // Refused if an earlier try already sent the table home, so what counts is whether it arrives.
+    const refused = home ? null : await this.onRollup('close_table', this.moves.closeTable(this.host, table)).then(() => null, (error: unknown) => error);
+    for (let tries = 0; tries < (refused ? HOME_TRIES / 4 : HOME_TRIES) && home?.table.phase !== PHASE.over; tries += 1) {
       await pause(700);
-      home = await this.look(this.base, table);
+      home = await this.look(this.base, table).catch(() => home);
     }
-    if (home?.table.settled) return this.alreadyPaid(table);
+    if (home?.table.phase !== PHASE.over) throw refused ?? new Told('The rollup is slow to send the result back. Try again in a minute.');
+    if (home.table.settled) return this.alreadyPaid(table);
     const settle = await this.moves.settle(this.host, this.host, table);
     const signature = await send({ connection: this.base, signer: this.key, instructions: [settle], name: 'settle', layer: 'solana', units: 600_000 });
     keep.drop(LAST_TABLE);
@@ -191,9 +241,12 @@ export class Game {
     };
     const keys = [hand, table];
     const ids = keys.map((key) => rollup.onAccountChange(key, (info, { slot }) => take(key, info, slot), { commitment: 'confirmed' }));
+    let asking = 0;
     const poll = setInterval(() => {
+      if (asking === POLLS_AT_ONCE) return;
+      asking += 1;
       void rollup.getMultipleAccountsInfoAndContext(keys, 'confirmed')
-        .then(({ context, value }) => value.forEach((info, index) => take(keys[index] as PublicKey, info, context.slot))).catch(() => undefined);
+        .then(({ context, value }) => value.forEach((info, index) => take(keys[index] as PublicKey, info, context.slot))).catch(() => undefined).finally(() => (asking -= 1));
     }, POLL_MS);
     this.stop = () => {
       listening = false;

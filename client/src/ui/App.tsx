@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Session } from '../play/session';
+import { type Opening, openBar } from '../play/open';
+import type { Session } from '../play/session';
 import { useScreen } from '../play/store';
-import { createBar } from '../scene';
-import type { Bar } from '../scene/types';
+import type { Animal, Bar } from '../scene/types';
 import { Lobby, Pick, Problem, Seating } from './Lobby';
 import { Hud } from './Hud';
 import { Moves } from './Moves';
@@ -15,34 +15,41 @@ const scripted = new URLSearchParams(location.search).has('script');
 
 export function App() {
   const host = useRef<HTMLDivElement>(null);
+  const opening = useRef<Opening | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [bar, setBar] = useState<Bar | null>(null);
   const stage = useScreen((screen) => screen.stage);
+  const open = useScreen((screen) => screen.bar);
   const peeking = useScreen((screen) => screen.peeking !== null);
 
   useEffect(() => {
     if (!host.current) return;
-    const made = createBar(host.current);
-    const joined = new Session(made);
-    setBar(made);
-    setSession(joined);
-    if (scripted) Object.assign(window, { animalSpirits: { session: joined, screen: useScreen } });
-    void made.ready.then(() => {
-      useScreen.getState().set({ stage: 'lobby' });
-      return joined.warmUp();
-    }).catch(() => useScreen.getState().set({ stage: 'error', problem: 'The bar would not open. Check your connection, then reload the page.' }));
-    return () => {
-      joined.dispose();
-      made.dispose();
-    };
+    const made = openBar(host.current);
+    opening.current = made;
+    made.bar.then(setBar, () => undefined);
+    made.session.then((joined) => {
+      setSession(joined);
+      if (scripted) Object.assign(window, { animalSpirits: { session: joined, screen: useScreen } });
+      void joined.warmUp();
+    }, () => undefined);
+    return () => made.close();
   }, []);
+
+  // While you choose an animal, your key gets its devnet SOL, so sitting down has less to wait for.
+  useEffect(() => {
+    if (stage === 'pick') session?.prepare();
+  }, [stage, session]);
+
+  const sit = (animal: Animal): void => {
+    useScreen.getState().set({ stage: 'seating', step: 'Finding you a chair' });
+    opening.current?.session.then((joined) => joined.takeSeat(animal), () => undefined);
+  };
 
   return (
     <main className={`app stage-${stage}`}>
-      <div className="bar" ref={host} data-quality={scripted ? 'full' : undefined} />
-      {stage === 'loading' && <p className="opening">Opening the bar…</p>}
+      <div className="bar" ref={host} data-open={open === 'open'} data-quality={scripted ? 'full' : undefined} />
       {stage === 'lobby' && <Lobby bar={bar} />}
-      {stage === 'pick' && session && <Pick session={session} />}
+      {stage === 'pick' && <Pick sit={sit} />}
       {stage === 'seating' && <Seating />}
       {stage === 'playing' && session && (
         <>
@@ -52,8 +59,8 @@ export function App() {
         </>
       )}
       {stage === 'over' && session && <Over session={session} />}
-      {stage === 'error' && session && <Problem session={session} />}
-      {stage !== 'loading' && bar && <Tape bar={bar} />}
+      {stage === 'error' && <Problem session={session} />}
+      <Tape bar={bar} />
     </main>
   );
 }

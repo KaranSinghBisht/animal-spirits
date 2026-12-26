@@ -21,8 +21,14 @@ a { color: var(--brass); }
 h1, h2 { font-family: var(--title); font-weight: 400; text-wrap: balance; }
 
 .app, .bar { position: absolute; inset: 0; }
-.bar canvas { display: block; }
-.opening { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--type); }
+.bar { background: url('/poster-wide.webp') center / cover; }
+.bar canvas { display: block; opacity: 0; transition: opacity 0.9s ease; }
+.bar[data-open='true'] canvas { opacity: 1; }
+.opening { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; background: var(--brass); transform-origin: left; transition: scale 0.4s ease; }
+
+@media (max-aspect-ratio: 1/1) {
+  .bar { background-image: url('/poster-tall.webp'); }
+}
 
 .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .small { font-size: 15px; opacity: 0.82; }

@@ -55,7 +55,8 @@ would have been wrong and learn who is lying for free.
 | Pyth prices on the rollup | choose which asset the table asks for | [`prices.rs`](programs/animal-spirits/src/logic/prices.rs) |
 | Commit and undelegate | brings the result back to Solana, where the vault pays | [`finish.rs`](programs/animal-spirits/src/instructions/finish.rs) |
 
-There is no game server. The one server function, [`fund.ts`](client/api/fund.ts), lends a new guest a little devnet SOL for account rent.
+There is no game server. A new guest's devnet SOL for account rent comes from MagicBlock's public faucet. When that says no, the one
+server function, [`fund.ts`](client/api/fund.ts), lends enough for a first game.
 
 The house animals are part of the program ([`house.rs`](programs/animal-spirits/src/logic/house.rs)). Their code is given
 their own hand and public facts, never yours.
@@ -106,12 +107,14 @@ To deploy your own copy, put your program's address in `declare_id!`, `Anchor.to
 | Check | What it proves |
 |---|---|
 | `cargo test --release -p animal-spirits` | fair shuffles, the floor opening on one first call in three, and an even chance for all four animals over simulated games |
-| `npm test` | the browser re-deals exactly what the program dealt, the 3D scene follows events in order, and a busy devnet server doesn't stop a game |
+| `npm test` | the browser re-deals exactly what the program dealt, the 3D scene follows events in order, a busy server or a lost answer doesn't stop a game or charge you twice, and the loan wallet can't be emptied by one visitor |
 | `npm run live` | plays a whole game on devnet, then checks every hand it was dealt, and who fell, against the revealed seed |
 | `npm run spy` | tries to read the secrets and fails if any come back |
 | `npm run broke` | a player who has lost everything still gets a chair |
+| `npm run crowd` | a dozen new guests can sit down at the same moment (`GUESTS=12`) |
+| `npm run visitors` | how real visitors' games went, read from the chain |
 
-The last three need `ADMIN_KEY`, the path to a funded devnet keypair.
+`live`, `spy` and `broke` need `ADMIN_KEY`, the path to a funded devnet keypair.
 
 ## What's new and what isn't
 The bluff-and-call rules are old: they come from the card game Cheat, and Liar's Bar made them famous with animals. None of its art, names or

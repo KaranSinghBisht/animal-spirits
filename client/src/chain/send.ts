@@ -6,7 +6,8 @@ import {
 import { Told } from './sturdy';
 import { useTxLog } from './txlog';
 
-const TIMEOUT_MS = 40_000;
+/** On Solana a transaction can still land for about a minute. Giving up sooner could mean paying twice. */
+const TIMEOUT_MS = { solana: 75_000, rollup: 40_000 };
 const POLL_MS = { solana: 600, rollup: 40 };
 
 export interface Outgoing {
@@ -47,7 +48,7 @@ export async function send(out: Outgoing): Promise<string> {
 }
 
 async function confirm(connection: Connection, signature: string, layer: 'solana' | 'rollup'): Promise<void> {
-  const deadline = Date.now() + TIMEOUT_MS;
+  const deadline = Date.now() + TIMEOUT_MS[layer];
   while (Date.now() < deadline) {
     // A busy server only means we don't know yet. The transaction may well have landed, so keep asking.
     const { value } = await connection.getSignatureStatuses([signature]).catch(() => ({ value: [null] }));

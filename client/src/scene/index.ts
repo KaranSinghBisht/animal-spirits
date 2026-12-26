@@ -1,3 +1,4 @@
+import { DefaultLoadingManager } from 'three';
 import { accuse, deal, flip, play, seat, tell, view } from './acts';
 import { answer, peek, ring, unpeek, win } from './calls';
 import { Picker } from './pick';
@@ -18,8 +19,9 @@ function inOrder(ready: Promise<void>): (act: () => Promise<void>) => Promise<vo
 }
 
 /** Builds the 3D bar inside `host`. Every act waits for the models, so it is safe to call straight away. */
-export const createBar: CreateBar = (host) => {
-  const world = new World(host);
+export const createBar: CreateBar = (host, options = {}) => {
+  DefaultLoadingManager.onProgress = (_, loaded, total) => options.opening?.(loaded / total);
+  const world = new World(host, options);
   const picker = new Picker(world);
   const ready = world.load();
   const act = inOrder(ready);

@@ -1,33 +1,40 @@
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
+import { LOAN, ONE_GAME } from '../src/chain/purse.js';
 import { sturdyFetch } from '../src/chain/sturdy.js';
+
+/** Written out here because this file runs in Node as it is, and config.ts brings along a JSON file Node won't import. */
+const SPARE_RPC = 'https://rpc.magicblock.app/devnet';
 
 export interface FundRequest { to?: unknown }
 export interface FundAnswer { status: number; signature?: string; error?: string }
 
-/** One sitting's rent and fees. Devnet SOL is free, but our wallet is not bottomless. */
-const LOAN = 0.05 * LAMPORTS_PER_SOL;
-const RICH_ENOUGH = 0.03 * LAMPORTS_PER_SOL;
-const PER_VISITOR = 6;
+/** Left in our wallet for its own rent and fees. */
+const RESERVE = 5_000_000;
+/** Phones on one mobile network often share an address, so this can't be tight. */
+const PER_VISITOR = 12;
 const WINDOW_MS = 60 * 60_000;
 /** The developer's own machine is never limited. */
 export const LOCAL = 'local';
 const visits = new Map<string, number[]>();
 
+/** The second place a page asks for devnet SOL, when the public faucet turns it away. Tops the key up to one game. */
 export async function lend(body: FundRequest | null, visitor: string): Promise<FundAnswer> {
   const to = address(body?.to);
   if (!to) return { status: 400, error: 'That is not a Solana address.' };
-  const secret = process.env.FUNDER_KEY;
-  if (!secret) return { status: 503, error: 'The bar’s lending drawer is closed.' };
+  const funder = wallet(process.env.FUNDER_KEY);
+  if (!funder) return { status: 503, error: 'The bar’s lending drawer is closed.' };
   try {
     const url = process.env.BASE_RPC || 'https://api.devnet.solana.com';
-    const connection = new Connection(url, { commitment: 'confirmed', disableRetryOnRateLimit: true, fetch: sturdyFetch([url, 'https://rpc.magicblock.app/devnet']) as never });
-    if ((await connection.getBalance(to)) >= RICH_ENOUGH) return { status: 200 };
+    const connection = new Connection(url, { commitment: 'confirmed', disableRetryOnRateLimit: true, fetch: sturdyFetch([url, SPARE_RPC]) as never });
+    const [theirs, ours] = (await connection.getMultipleAccountsInfo([to, funder.publicKey])).map((account) => account?.lamports ?? 0) as [number, number];
+    if (theirs >= ONE_GAME) return { status: 200 };
+    const lamports = LOAN - theirs;
+    if (ours < lamports + RESERVE) return { status: 503, error: 'The bar has lent out all its devnet SOL. Try again in an hour.' };
     if (visitor !== LOCAL && borrowed(visitor).length >= PER_VISITOR) return { status: 429, error: 'You have borrowed enough for this hour. Try again later.' };
     // Counted before it is sent, so a burst of requests can't slip past the limit together.
     const now = Date.now();
     visits.set(visitor, [...borrowed(visitor), now]);
-    const funder = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(secret) as number[]));
-    const loan = SystemProgram.transfer({ fromPubkey: funder.publicKey, toPubkey: to, lamports: LOAN });
+    const loan = SystemProgram.transfer({ fromPubkey: funder.publicKey, toPubkey: to, lamports });
     // The page watches its own balance, so there is nothing to wait for here.
     const signature = await connection.sendTransaction(new Transaction().add(loan), [funder], { skipPreflight: true, maxRetries: 5 }).catch((error: unknown) => {
       visits.set(visitor, borrowed(visitor).filter((time) => time !== now));
@@ -36,6 +43,15 @@ export async function lend(body: FundRequest | null, visitor: string): Promise<F
     return { status: 200, signature };
   } catch {
     return { status: 502, error: 'Devnet refused the loan. Try again in a minute.' };
+  }
+}
+
+function wallet(secret: string | undefined): Keypair | null {
+  if (!secret) return null;
+  try {
+    return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(secret) as number[]));
+  } catch {
+    return null;
   }
 }
 

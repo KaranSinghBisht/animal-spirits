@@ -8,12 +8,12 @@ const LABEL: Record<string, string> = {
   play: 'Play cards face down', call: 'Call a liar', tick: 'Nudge the table', close_table: 'Send the result to Solana', settle: 'Vault pays out',
 };
 
-export function Tape({ bar }: { bar: Bar }) {
+export function Tape({ bar }: { bar: Bar | null }) {
   const [open, setOpen] = useState(false);
   const { sound, lite, set } = useScreen();
   const rows = useTxLog((log) => log.rows);
-  const toggleSound = () => { set({ sound: !sound }); bar.setSound(!sound); };
-  const toggleLite = () => { set({ lite: !lite }); bar.setLite(!lite); };
+  const toggleSound = () => { set({ sound: !sound }); bar?.setSound(!sound); };
+  const toggleLite = () => { set({ lite: !lite }); bar?.setLite(!lite); };
   return (
     <>
       <nav className="tools">

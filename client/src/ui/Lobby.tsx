@@ -24,8 +24,16 @@ export function Lobby({ bar }: { bar: Bar | null }) {
       </div>
       <p className="small">Free, on Solana devnet. No wallet needed. The tokens have no cash value.</p>
       {rules && <Rules />}
+      <Opening />
     </section>
   );
+}
+
+/** A thin line along the bottom that fills as the 3D bar arrives. */
+function Opening() {
+  const { bar, opened } = useScreen();
+  if (bar !== 'opening') return null;
+  return <div className="opening" role="progressbar" aria-label="Opening the bar" aria-valuenow={Math.round(opened * 100)} style={{ scale: `${Math.max(0.03, opened)} 1` }} />;
 }
 
 function Rules() {
@@ -39,13 +47,13 @@ function Rules() {
   );
 }
 
-export function Pick({ session }: { session: Session }) {
+export function Pick({ sit }: { sit(animal: Animal): void }) {
   return (
     <section className="pick">
       <h2>Who are you tonight?</h2>
       <div className="animals">
         {ORDER.map((animal) => (
-          <button key={animal} className="animal" onClick={() => void session.takeSeat(animal)}>
+          <button key={animal} className="animal" onClick={() => sit(animal)}>
             <strong>{ANIMAL_NAME[animal]}</strong>
             <span>{ANIMAL_LINE[animal]}</span>
           </button>
@@ -61,17 +69,18 @@ export function Pick({ session }: { session: Session }) {
 }
 
 export function Seating() {
-  const step = useScreen((screen) => screen.step);
-  return <p className="caption" role="status">{step}…</p>;
+  const { bar, opened, step } = useScreen();
+  return <p className="caption" role="status">{bar === 'opening' ? `Opening the bar, ${Math.round(opened * 100)}%` : step}…</p>;
 }
 
-export function Problem({ session }: { session: Session }) {
-  const problem = useScreen((screen) => screen.problem);
+export function Problem({ session }: { session: Session | null }) {
+  const { problem, bar } = useScreen();
+  const stuck = bar === 'shut' || !session;
   return (
     <section className="pick">
       <h2>That didn’t work</h2>
       <p className="lede">{problem}</p>
-      <button className="plate" onClick={() => session.again()}>Try again</button>
+      <button className="plate" onClick={() => (stuck ? location.reload() : session.again())}>{stuck ? 'Reload the page' : 'Try again'}</button>
     </section>
   );
 }

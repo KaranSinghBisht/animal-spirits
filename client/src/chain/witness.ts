@@ -34,6 +34,11 @@ export class Witness {
     }
   }
 
+  /** The random bytes this browser already sent for this table, if it did. */
+  get salt(): Uint8Array | null {
+    return this.notes.salt && Uint8Array.from(this.notes.salt);
+  }
+
   sent(salt: Uint8Array): void {
     this.write({ salt: Array.from(salt) });
   }
