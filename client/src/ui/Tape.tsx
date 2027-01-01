@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { explorerUrl, type TxRow, useTxLog } from '../chain/txlog';
+import { type TxRow, useTxLog } from '../chain/txlog';
 import { useScreen } from '../play/store';
 import type { Bar } from '../scene/types';
 
 const LABEL: Record<string, string> = {
-  sit: 'Buy in, open the table, hand it to the rollup', start: 'Lock the secrets, ask for randomness, start the clock',
-  play: 'Play cards face down', call: 'Call a liar', tick: 'Nudge the table', close_table: 'Send the result to Solana', settle: 'Vault pays out',
+  open: 'Open a table', join: 'Sit down at a friend’s table', deal: 'Ask for the shuffle, start the clock', play: 'Play cards face down',
+  call: 'Call a liar', back: 'Take over from the table', tick: 'Nudge the table', collect: 'Pick up your hats',
 };
 
 export function Tape({ bar }: { bar: Bar | null }) {
@@ -24,7 +24,7 @@ export function Tape({ bar }: { bar: Bar | null }) {
       {open && (
         <aside className="tape">
           <h3>Every move is a transaction</h3>
-          <p>Moves run on MagicBlock’s private rollup, with no fee and no popup. Money moves on Solana.</p>
+          <p>The whole game runs on MagicBlock’s private rollup, with no fee and no popup.</p>
           {rows.length === 0 && <p>Nothing yet. Take a seat.</p>}
           <ol>{rows.map((row) => <Row key={row.id} row={row} />)}</ol>
         </aside>
@@ -39,7 +39,7 @@ function Row({ row }: { row: TxRow }) {
     <li className={row.status}>
       <strong>{LABEL[row.name] ?? row.name}</strong>
       <span>
-        {row.layer === 'solana' ? <a href={explorerUrl(row.signature)} target="_blank" rel="noreferrer">{short}</a> : short}
+        {short}
         <b>{row.status === 'sent' ? 'sending' : row.status === 'failed' ? 'failed' : `${row.ms} ms`}</b>
       </span>
     </li>

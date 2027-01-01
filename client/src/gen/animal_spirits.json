@@ -8,122 +8,23 @@
   },
   "instructions": [
     {
-      "name": "call",
+      "name": "back",
       "docs": [
-        "Rollup. Calls the last player a liar."
+        "Rollup. You were away, and the table had stopped waiting for you. Now it waits again."
       ],
       "discriminator": [
-        181,
-        94,
-        56,
-        161,
-        194,
-        221,
-        200,
-        3
+        1,
+        144,
+        109,
+        177,
+        110,
+        131,
+        124,
+        0
       ],
       "accounts": [
         {
           "name": "player",
-          "signer": true,
-          "relations": [
-            "table"
-          ]
-        },
-        {
-          "name": "table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  116,
-                  97,
-                  98,
-                  108,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table.host",
-                "account": "Table"
-              },
-              {
-                "kind": "account",
-                "path": "table.nonce",
-                "account": "Table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  101,
-                  97,
-                  108,
-                  101,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "close_table",
-      "docs": [
-        "Rollup. Commits the finished game to Solana."
-      ],
-      "discriminator": [
-        149,
-        214,
-        44,
-        14,
-        190,
-        244,
-        132,
-        48
-      ],
-      "accounts": [
-        {
-          "name": "payer",
-          "writable": true,
           "signer": true
         },
         {
@@ -143,34 +44,13 @@
               },
               {
                 "kind": "account",
-                "path": "table.host",
+                "path": "table.people [0]",
                 "account": "Table"
               },
               {
                 "kind": "account",
                 "path": "table.nonce",
                 "account": "Table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
               }
             ]
           }
@@ -194,6 +74,53 @@
               {
                 "kind": "account",
                 "path": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "bring_home",
+      "docs": [
+        "Rollup. The admin saves the bar to Solana and takes it back."
+      ],
+      "discriminator": [
+        16,
+        160,
+        103,
+        217,
+        204,
+        71,
+        238,
+        26
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "bar"
+          ]
+        },
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
               }
             ]
           }
@@ -211,156 +138,24 @@
       "args": []
     },
     {
-      "name": "hand_over",
+      "name": "call",
       "docs": [
-        "Solana. Delegates the table, the hand and the sealed account to the private rollup."
+        "Rollup. Calls the last player a liar."
       ],
       "discriminator": [
-        59,
-        160,
-        205,
-        88,
-        81,
-        224,
-        99,
-        237
+        181,
+        94,
+        56,
+        161,
+        194,
+        221,
+        200,
+        3
       ],
       "accounts": [
         {
-          "name": "host",
-          "writable": true,
+          "name": "player",
           "signer": true
-        },
-        {
-          "name": "buffer_table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  98,
-                  117,
-                  102,
-                  102,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ],
-            "program": {
-              "kind": "const",
-              "value": [
-                116,
-                31,
-                226,
-                72,
-                111,
-                191,
-                131,
-                112,
-                155,
-                244,
-                241,
-                168,
-                80,
-                45,
-                211,
-                54,
-                11,
-                17,
-                189,
-                39,
-                215,
-                157,
-                149,
-                130,
-                144,
-                198,
-                220,
-                71,
-                132,
-                187,
-                153,
-                87
-              ]
-            }
-          }
-        },
-        {
-          "name": "delegation_record_table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  101,
-                  108,
-                  101,
-                  103,
-                  97,
-                  116,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ],
-            "program": {
-              "kind": "account",
-              "path": "delegation_program"
-            }
-          }
-        },
-        {
-          "name": "delegation_metadata_table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  101,
-                  108,
-                  101,
-                  103,
-                  97,
-                  116,
-                  105,
-                  111,
-                  110,
-                  45,
-                  109,
-                  101,
-                  116,
-                  97,
-                  100,
-                  97,
-                  116,
-                  97
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ],
-            "program": {
-              "kind": "account",
-              "path": "delegation_program"
-            }
-          }
         },
         {
           "name": "table",
@@ -379,296 +174,15 @@
               },
               {
                 "kind": "account",
-                "path": "host"
+                "path": "table.people [0]",
+                "account": "Table"
               },
               {
-                "kind": "arg",
-                "path": "nonce"
+                "kind": "account",
+                "path": "table.nonce",
+                "account": "Table"
               }
             ]
-          }
-        },
-        {
-          "name": "buffer_hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  98,
-                  117,
-                  102,
-                  102,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "hand"
-              }
-            ],
-            "program": {
-              "kind": "const",
-              "value": [
-                116,
-                31,
-                226,
-                72,
-                111,
-                191,
-                131,
-                112,
-                155,
-                244,
-                241,
-                168,
-                80,
-                45,
-                211,
-                54,
-                11,
-                17,
-                189,
-                39,
-                215,
-                157,
-                149,
-                130,
-                144,
-                198,
-                220,
-                71,
-                132,
-                187,
-                153,
-                87
-              ]
-            }
-          }
-        },
-        {
-          "name": "delegation_record_hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  101,
-                  108,
-                  101,
-                  103,
-                  97,
-                  116,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "hand"
-              }
-            ],
-            "program": {
-              "kind": "account",
-              "path": "delegation_program"
-            }
-          }
-        },
-        {
-          "name": "delegation_metadata_hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  101,
-                  108,
-                  101,
-                  103,
-                  97,
-                  116,
-                  105,
-                  111,
-                  110,
-                  45,
-                  109,
-                  101,
-                  116,
-                  97,
-                  100,
-                  97,
-                  116,
-                  97
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "hand"
-              }
-            ],
-            "program": {
-              "kind": "account",
-              "path": "delegation_program"
-            }
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "buffer_sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  98,
-                  117,
-                  102,
-                  102,
-                  101,
-                  114
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "sealed"
-              }
-            ],
-            "program": {
-              "kind": "const",
-              "value": [
-                116,
-                31,
-                226,
-                72,
-                111,
-                191,
-                131,
-                112,
-                155,
-                244,
-                241,
-                168,
-                80,
-                45,
-                211,
-                54,
-                11,
-                17,
-                189,
-                39,
-                215,
-                157,
-                149,
-                130,
-                144,
-                198,
-                220,
-                71,
-                132,
-                187,
-                153,
-                87
-              ]
-            }
-          }
-        },
-        {
-          "name": "delegation_record_sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  101,
-                  108,
-                  101,
-                  103,
-                  97,
-                  116,
-                  105,
-                  111,
-                  110
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "sealed"
-              }
-            ],
-            "program": {
-              "kind": "account",
-              "path": "delegation_program"
-            }
-          }
-        },
-        {
-          "name": "delegation_metadata_sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  100,
-                  101,
-                  108,
-                  101,
-                  103,
-                  97,
-                  116,
-                  105,
-                  111,
-                  110,
-                  45,
-                  109,
-                  101,
-                  116,
-                  97,
-                  100,
-                  97,
-                  116,
-                  97
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "sealed"
-              }
-            ],
-            "program": {
-              "kind": "account",
-              "path": "delegation_program"
-            }
           }
         },
         {
@@ -690,6 +204,899 @@
               {
                 "kind": "account",
                 "path": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "clear",
+      "docs": [
+        "Rollup. Clears away a table nobody needs, and returns its deposits to the bar."
+      ],
+      "discriminator": [
+        250,
+        39,
+        28,
+        213,
+        123,
+        163,
+        133,
+        5
+      ],
+      "accounts": [
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "table",
+          "writable": true
+        },
+        {
+          "name": "sealed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  97,
+                  108,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "table_permission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110,
+                  58
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                136,
+                161,
+                10,
+                196,
+                33,
+                152,
+                1,
+                214,
+                246,
+                106,
+                29,
+                60,
+                6,
+                152,
+                192,
+                102,
+                169,
+                175,
+                212,
+                217,
+                180,
+                252,
+                231,
+                71,
+                151,
+                141,
+                209,
+                5,
+                168,
+                212,
+                103,
+                82
+              ]
+            }
+          }
+        },
+        {
+          "name": "sealed_permission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110,
+                  58
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "sealed"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                136,
+                161,
+                10,
+                196,
+                33,
+                152,
+                1,
+                214,
+                246,
+                106,
+                29,
+                60,
+                6,
+                152,
+                192,
+                102,
+                169,
+                175,
+                212,
+                217,
+                180,
+                252,
+                231,
+                71,
+                151,
+                141,
+                209,
+                5,
+                168,
+                212,
+                103,
+                82
+              ]
+            }
+          }
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_bar",
+      "docs": [
+        "Solana. Closes a bar that came home, and returns its lamports to the admin."
+      ],
+      "discriminator": [
+        110,
+        101,
+        248,
+        205,
+        179,
+        49,
+        191,
+        71
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "bar"
+          ]
+        },
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "collect",
+      "docs": [
+        "Rollup. A hat for every animal you outlasted."
+      ],
+      "discriminator": [
+        208,
+        47,
+        194,
+        155,
+        17,
+        98,
+        82,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.people [0]",
+                "account": "Table"
+              },
+              {
+                "kind": "account",
+                "path": "table.nonce",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "regular",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  101,
+                  103,
+                  117,
+                  108,
+                  97,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "deal",
+      "docs": [
+        "Rollup. Asks for the randomness and starts the crank."
+      ],
+      "discriminator": [
+        128,
+        0,
+        138,
+        208,
+        72,
+        249,
+        203,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.people [0]",
+                "account": "Table"
+              },
+              {
+                "kind": "account",
+                "path": "table.nonce",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sealed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  97,
+                  108,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "oracle_queue",
+          "writable": true,
+          "address": "5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "program_identity",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  100,
+                  101,
+                  110,
+                  116,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vrf_program",
+          "address": "Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz"
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "join",
+      "docs": [
+        "Rollup. Play one of the animals at a friend's table."
+      ],
+      "discriminator": [
+        206,
+        55,
+        2,
+        106,
+        113,
+        220,
+        17,
+        163
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.people [0]",
+                "account": "Table"
+              },
+              {
+                "kind": "account",
+                "path": "table.nonce",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sealed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  97,
+                  108,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true
+        },
+        {
+          "name": "hand_permission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110,
+                  58
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "hand"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                136,
+                161,
+                10,
+                196,
+                33,
+                152,
+                1,
+                214,
+                246,
+                106,
+                29,
+                60,
+                6,
+                152,
+                192,
+                102,
+                169,
+                175,
+                212,
+                217,
+                180,
+                252,
+                231,
+                71,
+                151,
+                141,
+                209,
+                5,
+                168,
+                212,
+                103,
+                82
+              ]
+            }
+          }
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "seat",
+          "type": "u8"
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "code",
+          "type": {
+            "array": [
+              "u8",
+              8
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "keep_tidy",
+      "docs": [
+        "Rollup. Has the crank clear the table away once nobody needs it."
+      ],
+      "discriminator": [
+        150,
+        174,
+        72,
+        62,
+        227,
+        41,
+        213,
+        195
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.people [0]",
+                "account": "Table"
+              },
+              {
+                "kind": "account",
+                "path": "table.nonce",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "lend_bar",
+      "docs": [
+        "Solana. Lends the bar to the private rollup."
+      ],
+      "discriminator": [
+        94,
+        230,
+        72,
+        77,
+        73,
+        2,
+        120,
+        115
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "buffer_bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bar"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                112,
+                127,
+                243,
+                143,
+                142,
+                19,
+                140,
+                187,
+                51,
+                128,
+                151,
+                26,
+                99,
+                80,
+                111,
+                241,
+                202,
+                159,
+                20,
+                114,
+                219,
+                113,
+                243,
+                202,
+                105,
+                222,
+                181,
+                68,
+                85,
+                41,
+                101,
+                128
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bar"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bar"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
               }
             ]
           }
@@ -711,17 +1118,12 @@
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": [
-        {
-          "name": "nonce",
-          "type": "u64"
-        }
-      ]
+      "args": []
     },
     {
       "name": "open_bar",
       "docs": [
-        "Once, by the deployer: which nine tokens this bar uses."
+        "Solana. Once, by whoever may upgrade the program: the account that pays every table's deposit."
       ],
       "discriminator": [
         23,
@@ -740,44 +1142,362 @@
           "signer": true
         },
         {
-          "name": "vault",
+          "name": "bar",
           "writable": true,
           "pda": {
             "seeds": [
               {
                 "kind": "const",
                 "value": [
-                  118,
+                  98,
                   97,
-                  117,
-                  108,
-                  116
+                  114
                 ]
               }
             ]
           }
         },
         {
+          "name": "program",
+          "address": "8pJVVXbHnxquN9tp65V9uCpAo51MZstxq6cvT113fmEe"
+        },
+        {
+          "name": "program_data"
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": [
+      "args": []
+    },
+    {
+      "name": "open_table",
+      "docs": [
+        "Rollup. A table for you and three animals. House animals play every seat nobody takes."
+      ],
+      "discriminator": [
+        251,
+        98,
+        127,
+        54,
+        103,
+        12,
+        106,
+        246
+      ],
+      "accounts": [
         {
-          "name": "cards",
-          "type": {
-            "array": [
-              "pubkey",
-              5
+          "name": "player",
+          "signer": true
+        },
+        {
+          "name": "bar",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  97,
+                  114
+                ]
+              }
             ]
           }
         },
         {
-          "name": "hats",
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              },
+              {
+                "kind": "arg",
+                "path": "nonce"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sealed",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  101,
+                  97,
+                  108,
+                  101,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true
+        },
+        {
+          "name": "table_permission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110,
+                  58
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                136,
+                161,
+                10,
+                196,
+                33,
+                152,
+                1,
+                214,
+                246,
+                106,
+                29,
+                60,
+                6,
+                152,
+                192,
+                102,
+                169,
+                175,
+                212,
+                217,
+                180,
+                252,
+                231,
+                71,
+                151,
+                141,
+                209,
+                5,
+                168,
+                212,
+                103,
+                82
+              ]
+            }
+          }
+        },
+        {
+          "name": "sealed_permission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110,
+                  58
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "sealed"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                136,
+                161,
+                10,
+                196,
+                33,
+                152,
+                1,
+                214,
+                246,
+                106,
+                29,
+                60,
+                6,
+                152,
+                192,
+                102,
+                169,
+                175,
+                212,
+                217,
+                180,
+                252,
+                231,
+                71,
+                151,
+                141,
+                209,
+                5,
+                168,
+                212,
+                103,
+                82
+              ]
+            }
+          }
+        },
+        {
+          "name": "hand_permission",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  101,
+                  114,
+                  109,
+                  105,
+                  115,
+                  115,
+                  105,
+                  111,
+                  110,
+                  58
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "hand"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                136,
+                161,
+                10,
+                196,
+                33,
+                152,
+                1,
+                214,
+                246,
+                106,
+                29,
+                60,
+                6,
+                152,
+                192,
+                102,
+                169,
+                175,
+                212,
+                217,
+                180,
+                252,
+                231,
+                71,
+                151,
+                141,
+                209,
+                5,
+                168,
+                212,
+                103,
+                82
+              ]
+            }
+          }
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        },
+        {
+          "name": "animals",
           "type": {
             "array": [
-              "pubkey",
+              "u8",
               4
+            ]
+          }
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "code",
+          "type": {
+            "array": [
+              "u8",
+              8
             ]
           }
         }
@@ -801,10 +1521,7 @@
       "accounts": [
         {
           "name": "player",
-          "signer": true,
-          "relations": [
-            "table"
-          ]
+          "signer": true
         },
         {
           "name": "table",
@@ -823,34 +1540,13 @@
               },
               {
                 "kind": "account",
-                "path": "table.host",
+                "path": "table.people [0]",
                 "account": "Table"
               },
               {
                 "kind": "account",
                 "path": "table.nonce",
                 "account": "Table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
               }
             ]
           }
@@ -877,6 +1573,10 @@
               }
             ]
           }
+        },
+        {
+          "name": "hand",
+          "writable": true
         }
       ],
       "args": [
@@ -992,136 +1692,6 @@
       ]
     },
     {
-      "name": "settle",
-      "docs": [
-        "Solana. The vault pays the winner, and every animal you outlasted leaves you its hat."
-      ],
-      "discriminator": [
-        175,
-        42,
-        185,
-        87,
-        144,
-        131,
-        102,
-        212
-      ],
-      "accounts": [
-        {
-          "name": "payer",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "host",
-          "writable": true
-        },
-        {
-          "name": "vault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  116,
-                  97,
-                  98,
-                  108,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table.host",
-                "account": "Table"
-              },
-              {
-                "kind": "account",
-                "path": "table.nonce",
-                "account": "Table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  101,
-                  97,
-                  108,
-                  101,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "associated_token_program",
-          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
       "name": "shuffled",
       "docs": [
         "Rollup. The randomness arrives."
@@ -1162,7 +1732,7 @@
               },
               {
                 "kind": "account",
-                "path": "table.host",
+                "path": "table.people [0]",
                 "account": "Table"
               },
               {
@@ -1210,617 +1780,9 @@
       ]
     },
     {
-      "name": "sit",
-      "docs": [
-        "Solana. One card of each asset goes into the vault, and a table opens."
-      ],
-      "discriminator": [
-        45,
-        56,
-        130,
-        121,
-        149,
-        249,
-        90,
-        216
-      ],
-      "accounts": [
-        {
-          "name": "host",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "vault",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  116,
-                  97,
-                  98,
-                  108,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "host"
-              },
-              {
-                "kind": "arg",
-                "path": "nonce"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  101,
-                  97,
-                  108,
-                  101,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "nonce",
-          "type": "u64"
-        },
-        {
-          "name": "animals",
-          "type": {
-            "array": [
-              "u8",
-              4
-            ]
-          }
-        },
-        {
-          "name": "player",
-          "type": "pubkey"
-        }
-      ]
-    },
-    {
-      "name": "start",
-      "docs": [
-        "Rollup. Locks the secrets, asks for randomness, starts the crank."
-      ],
-      "discriminator": [
-        62,
-        15,
-        117,
-        236,
-        47,
-        1,
-        89,
-        139
-      ],
-      "accounts": [
-        {
-          "name": "player",
-          "writable": true,
-          "signer": true,
-          "relations": [
-            "table"
-          ]
-        },
-        {
-          "name": "table",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  116,
-                  97,
-                  98,
-                  108,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table.host",
-                "account": "Table"
-              },
-              {
-                "kind": "account",
-                "path": "table.nonce",
-                "account": "Table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "sealed",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  115,
-                  101,
-                  97,
-                  108,
-                  101,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "table_permission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  101,
-                  114,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110,
-                  58
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
-              }
-            ],
-            "program": {
-              "kind": "const",
-              "value": [
-                136,
-                161,
-                10,
-                196,
-                33,
-                152,
-                1,
-                214,
-                246,
-                106,
-                29,
-                60,
-                6,
-                152,
-                192,
-                102,
-                169,
-                175,
-                212,
-                217,
-                180,
-                252,
-                231,
-                71,
-                151,
-                141,
-                209,
-                5,
-                168,
-                212,
-                103,
-                82
-              ]
-            }
-          }
-        },
-        {
-          "name": "hand_permission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  101,
-                  114,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110,
-                  58
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "hand"
-              }
-            ],
-            "program": {
-              "kind": "const",
-              "value": [
-                136,
-                161,
-                10,
-                196,
-                33,
-                152,
-                1,
-                214,
-                246,
-                106,
-                29,
-                60,
-                6,
-                152,
-                192,
-                102,
-                169,
-                175,
-                212,
-                217,
-                180,
-                252,
-                231,
-                71,
-                151,
-                141,
-                209,
-                5,
-                168,
-                212,
-                103,
-                82
-              ]
-            }
-          }
-        },
-        {
-          "name": "sealed_permission",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  101,
-                  114,
-                  109,
-                  105,
-                  115,
-                  115,
-                  105,
-                  111,
-                  110,
-                  58
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "sealed"
-              }
-            ],
-            "program": {
-              "kind": "const",
-              "value": [
-                136,
-                161,
-                10,
-                196,
-                33,
-                152,
-                1,
-                214,
-                246,
-                106,
-                29,
-                60,
-                6,
-                152,
-                192,
-                102,
-                169,
-                175,
-                212,
-                217,
-                180,
-                252,
-                231,
-                71,
-                151,
-                141,
-                209,
-                5,
-                168,
-                212,
-                103,
-                82
-              ]
-            }
-          }
-        },
-        {
-          "name": "oracle_queue",
-          "writable": true,
-          "address": "5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc"
-        },
-        {
-          "name": "permission_program",
-          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
-        },
-        {
-          "name": "ephemeral_vault",
-          "writable": true,
-          "address": "MagicVau1t999999999999999999999999999999999"
-        },
-        {
-          "name": "magic_program",
-          "address": "Magic11111111111111111111111111111111111111"
-        },
-        {
-          "name": "program_identity",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  105,
-                  100,
-                  101,
-                  110,
-                  116,
-                  105,
-                  116,
-                  121
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "vrf_program",
-          "address": "Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz"
-        },
-        {
-          "name": "slot_hashes",
-          "address": "SysvarS1otHashes111111111111111111111111111"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": [
-        {
-          "name": "salt",
-          "type": {
-            "array": [
-              "u8",
-              32
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "starter",
-      "docs": [
-        "Solana. Three free buy-ins for someone new."
-      ],
-      "discriminator": [
-        30,
-        188,
-        63,
-        159,
-        237,
-        135,
-        95,
-        186
-      ],
-      "accounts": [
-        {
-          "name": "host",
-          "writable": true,
-          "signer": true
-        },
-        {
-          "name": "vault",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "associated_token_program",
-          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
-        },
-        {
-          "name": "system_program",
-          "address": "11111111111111111111111111111111"
-        }
-      ],
-      "args": []
-    },
-    {
-      "name": "stock",
-      "docs": [
-        "The house animals' stake, minted into the vault."
-      ],
-      "discriminator": [
-        122,
-        224,
-        58,
-        196,
-        98,
-        243,
-        182,
-        45
-      ],
-      "accounts": [
-        {
-          "name": "admin",
-          "signer": true,
-          "relations": [
-            "vault"
-          ]
-        },
-        {
-          "name": "vault",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "mint",
-          "writable": true
-        },
-        {
-          "name": "store",
-          "writable": true
-        },
-        {
-          "name": "token_program",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        }
-      ],
-      "args": [
-        {
-          "name": "asset",
-          "type": "u8"
-        },
-        {
-          "name": "sets",
-          "type": "u64"
-        }
-      ]
-    },
-    {
       "name": "tick",
       "docs": [
-        "Rollup. Moves the table on: deals, house animals, phones, and a host who took too long."
+        "Rollup. Moves the table on: deals, house animals, phones, and a person who took too long."
       ],
       "discriminator": [
         92,
@@ -1850,34 +1812,13 @@
               },
               {
                 "kind": "account",
-                "path": "table.host",
+                "path": "table.people [0]",
                 "account": "Table"
               },
               {
                 "kind": "account",
                 "path": "table.nonce",
                 "account": "Table"
-              }
-            ]
-          }
-        },
-        {
-          "name": "hand",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  104,
-                  97,
-                  110,
-                  100
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "table"
               }
             ]
           }
@@ -1910,6 +1851,19 @@
     }
   ],
   "accounts": [
+    {
+      "name": "Bar",
+      "discriminator": [
+        91,
+        212,
+        128,
+        86,
+        232,
+        71,
+        144,
+        104
+      ]
+    },
     {
       "name": "Hand",
       "discriminator": [
@@ -1948,19 +1902,6 @@
         230,
         112
       ]
-    },
-    {
-      "name": "Vault",
-      "discriminator": [
-        211,
-        8,
-        232,
-        43,
-        2,
-        152,
-        117,
-        119
-      ]
     }
   ],
   "errors": [
@@ -1998,9 +1939,58 @@
       "code": 6006,
       "name": "BadAnimals",
       "msg": "Pick four different animals"
+    },
+    {
+      "code": 6007,
+      "name": "SeatTaken",
+      "msg": "Somebody already plays that animal"
+    },
+    {
+      "code": 6008,
+      "name": "AlreadySeated",
+      "msg": "You already have a seat at this table"
+    },
+    {
+      "code": 6009,
+      "name": "NotSeated",
+      "msg": "You don't have a seat at this table"
+    },
+    {
+      "code": 6010,
+      "name": "NotYourTable",
+      "msg": "Only the person who opened the table can deal"
+    },
+    {
+      "code": 6011,
+      "name": "WrongCode",
+      "msg": "That link doesn't open this table. Ask your friend to send it again"
+    },
+    {
+      "code": 6012,
+      "name": "BarFull",
+      "msg": "Every table in the bar is taken. Try again in a few minutes"
     }
   ],
   "types": [
+    {
+      "name": "Bar",
+      "docs": [
+        "Lent to the rollup once. Its lamports are the deposits of every open table, and come back when a table is cleared."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "games",
+            "type": "u64"
+          }
+        ]
+      }
+    },
     {
       "name": "Event",
       "docs": [
@@ -2042,8 +2032,8 @@
             "type": "pubkey"
           },
           {
-            "name": "owner",
-            "type": "pubkey"
+            "name": "seat",
+            "type": "u8"
           },
           {
             "name": "round",
@@ -2078,11 +2068,28 @@
             "type": "pubkey"
           },
           {
-            "name": "salt",
+            "name": "code",
+            "docs": [
+              "Part of the link to this table. Anyone can list the tables, but only friends know this."
+            ],
             "type": {
               "array": [
                 "u8",
-                32
+                8
+              ]
+            }
+          },
+          {
+            "name": "salts",
+            "type": {
+              "array": [
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                4
               ]
             }
           },
@@ -2145,26 +2152,24 @@
         "kind": "struct",
         "fields": [
           {
-            "name": "host",
+            "name": "people",
             "docs": [
-              "The person in seat 0. Seats 1 to 3 are house animals."
+              "Whoever plays each animal, or HOUSE. Seat 0 opened the table."
             ],
-            "type": "pubkey"
-          },
-          {
-            "name": "player",
-            "docs": [
-              "The key that signs the host's moves on the rollup."
-            ],
-            "type": "pubkey"
+            "type": {
+              "array": [
+                "pubkey",
+                4
+              ]
+            }
           },
           {
             "name": "nonce",
             "type": "u64"
           },
           {
-            "name": "bump",
-            "type": "u8"
+            "name": "opened_at",
+            "type": "i64"
           },
           {
             "name": "phase",
@@ -2225,6 +2230,30 @@
             }
           },
           {
+            "name": "missed",
+            "docs": [
+              "Turns each person has let run out in a row."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                4
+              ]
+            }
+          },
+          {
+            "name": "collected",
+            "docs": [
+              "Who has picked up their hats."
+            ],
+            "type": {
+              "array": [
+                "bool",
+                4
+              ]
+            }
+          },
+          {
             "name": "round",
             "type": "u8"
           },
@@ -2267,13 +2296,9 @@
             "type": "u8"
           },
           {
-            "name": "settled",
-            "type": "bool"
-          },
-          {
             "name": "next_at",
             "docs": [
-              "Unix time before which the table waits, or by which the host must move."
+              "Unix time before which the table waits, or by which a person must move."
             ],
             "type": "i64"
           },
@@ -2323,11 +2348,19 @@
             }
           },
           {
-            "name": "salt",
+            "name": "salts",
+            "docs": [
+              "Each person's own random bytes, published with it."
+            ],
             "type": {
               "array": [
-                "u8",
-                32
+                {
+                  "array": [
+                    "u8",
+                    32
+                  ]
+                },
+                4
               ]
             }
           },
@@ -2347,50 +2380,6 @@
                 24
               ]
             }
-          }
-        ]
-      }
-    },
-    {
-      "name": "Vault",
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "admin",
-            "type": "pubkey"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          },
-          {
-            "name": "cards",
-            "docs": [
-              "SOL, BTC, ETH, gold, cash."
-            ],
-            "type": {
-              "array": [
-                "pubkey",
-                5
-              ]
-            }
-          },
-          {
-            "name": "hats",
-            "docs": [
-              "Bear, bull, swan, crab."
-            ],
-            "type": {
-              "array": [
-                "pubkey",
-                4
-              ]
-            }
-          },
-          {
-            "name": "games",
-            "type": "u64"
           }
         ]
       }

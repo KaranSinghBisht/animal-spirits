@@ -20,7 +20,7 @@ export function Hud() {
         )}
       </header>
       <Seats />
-      {peeking === null && <p className="caption" role="status" key={caption}>{caption}</p>}
+      {peeking === null && <p className="caption" key={caption} aria-hidden>{caption}</p>}
     </>
   );
 }
@@ -44,12 +44,12 @@ function Movers({ asset, moves }: { asset: number; moves: number[] }) {
 }
 
 function Seats() {
-  const { animals, alive, counts, calls, turn } = useScreen();
+  const { animals, alive, counts, calls, turn, table } = useScreen();
   return (
     <ul className="seats">
       {animals.map((animal, seat) => (
         <li key={animal} className={`${alive[seat] ? '' : 'gone'} ${turn === seat ? 'turn' : ''}`}>
-          <strong>{seat === 0 ? 'You' : ANIMAL_NAME[animal]}</strong>
+          <strong>{seat === 0 ? 'You' : ANIMAL_NAME[animal]}{seat > 0 && table?.people[seat] && <i className="friend">friend</i>}</strong>
           <span>{alive[seat] ? `${counts[seat] ?? 0} cards` : 'out'}</span>
           {alive[seat] && <Phones answered={calls[seat] ?? 0} />}
         </li>

@@ -44,7 +44,7 @@ describe('a transaction whose answer got lost', () => {
         return { value: [{ err: null, confirmationStatus: 'confirmed' }] };
       },
     };
-    await expect(send({ connection: connection as never, signer: Keypair.generate(), instructions: [], name: 'sit', layer: 'rollup' })).resolves.toBeTypeOf('string');
+    await expect(send({ connection: connection as never, signer: Keypair.generate(), instructions: [], name: 'sit' })).resolves.toBeTypeOf('string');
     expect(asked).toBe(3);
     expect(connection.sendRawTransaction).toHaveBeenCalledTimes(1);
   });

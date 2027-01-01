@@ -8,12 +8,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "setup": "esbuild scripts/setup.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/setup.cjs && node node_modules/.cache/setup.cjs",
-    "live": "esbuild scripts/live.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/live.cjs && node node_modules/.cache/live.cjs",
+    "bar": "esbuild scripts/bar.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/bar.cjs && node node_modules/.cache/bar.cjs",
+    "friends": "esbuild scripts/friends.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/friends.cjs && node node_modules/.cache/friends.cjs",
     "spy": "esbuild scripts/spy.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/spy.cjs && node node_modules/.cache/spy.cjs",
-    "broke": "esbuild scripts/broke.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/broke.cjs && node node_modules/.cache/broke.cjs",
-    "duel": "esbuild scripts/duel.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/duel.cjs && node node_modules/.cache/duel.cjs",
     "crowd": "esbuild scripts/crowd.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/crowd.cjs && node node_modules/.cache/crowd.cjs",
+    "duel": "esbuild scripts/duel.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/duel.cjs && node node_modules/.cache/duel.cjs",
     "visitors": "esbuild scripts/visitors.ts --bundle --platform=node --format=cjs --log-level=error --define:import.meta.env={} --outfile=node_modules/.cache/visitors.cjs && node node_modules/.cache/visitors.cjs"
   },
   "dependencies": {

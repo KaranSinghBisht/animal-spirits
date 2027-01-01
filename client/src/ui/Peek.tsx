@@ -1,7 +1,7 @@
 import { useScreen } from '../play/store';
 import { ANIMAL_NAME } from '../play/words';
 
-/** The answer shown here is what the rollup really sent back for the account that holds every hidden card. */
+/** The answer shown here is what the rollup really sent back for the account that holds those cards. */
 export function Peek() {
   const { peeking, peekResult, animals } = useScreen();
   const animal = peeking === null ? undefined : animals[peeking];

@@ -4,7 +4,7 @@ import { Game } from '../src/chain/game';
 
 vi.mock('../src/chain/state', async (original) => ({
   ...(await original<typeof import('../src/chain/state')>()),
-  decodeTable: (_: unknown, data: Buffer) => ({ note: data.toString() }),
+  decodeTable: (_: unknown, data: Buffer) => ({ chair: 0, note: data.toString() }),
 }));
 
 const reply = (slot: number, note: string) => ({ context: { slot }, value: [null, { data: Buffer.from(note) }] });
@@ -18,9 +18,9 @@ function slowTable() {
     removeAccountChangeListener: async () => undefined,
     getMultipleAccountsInfoAndContext: () => new Promise((done) => answers.push(done)),
   };
-  Object.assign(game, { rollup, table: Keypair.generate().publicKey, witness: { sawTable: () => undefined, sawHand: () => undefined } });
+  Object.assign(game, { rollup, ticket: { key: Keypair.generate().publicKey, code: new Uint8Array(8) }, witness: { sawTable: () => undefined, sawHand: () => undefined } });
   const heard: string[] = [];
-  game.watch({ table: (state) => void heard.push((state as unknown as { note: string }).note), hand: () => undefined });
+  game.watch(0, { table: (state) => void heard.push((state as unknown as { note: string }).note), hand: () => undefined });
   return { game, answers, heard };
 }
 

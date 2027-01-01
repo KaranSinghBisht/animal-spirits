@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { aTable, pretendStorage } from './a-table';
 
-const memory = new Map<string, string>();
-vi.stubGlobal('localStorage', { getItem: (key: string) => memory.get(key) ?? null, setItem: (key: string, value: string) => memory.set(key, value), removeItem: (key: string) => memory.delete(key) });
+const memory = pretendStorage();
 
 const { Keypair } = await import('@solana/web3.js');
+const { handPda, sealedPda } = await import('../src/chain/pdas');
 const { Session } = await import('../src/play/session');
 const { blank, useScreen } = await import('../src/play/store');
 
@@ -12,7 +13,7 @@ async function stamps(answer: () => Promise<unknown>): Promise<(string | null)[]
   vi.useFakeTimers();
   const bar = { onCard: () => undefined, onRival: () => undefined, peek: async (_: number, begun?: () => void) => begun?.(), unpeek: async () => undefined };
   const session = new Session(bar as never);
-  Object.assign((session as unknown as { game: object }).game, { table: Keypair.generate().publicKey, peek: answer });
+  Object.assign((session as unknown as { game: object }).game, { ticket: { key: Keypair.generate().publicKey, code: new Uint8Array(8) }, peek: answer });
   useScreen.getState().set({ ...blank(), stage: 'playing' });
   const shown: (string | null)[] = [];
   const stop = useScreen.subscribe((screen) => shown.push(screen.peekResult));
@@ -38,5 +39,23 @@ describe('peeking', () => {
 
   it('would confess if the account could be read', async () => {
     expect(new Set(await stamps(async () => ({ data: [] })))).toEqual(new Set(['readable']));
+  });
+
+  it('asks for a friend’s own hand, and for the deck behind a house animal', async () => {
+    const table = Keypair.generate().publicKey;
+    const asked: string[] = [];
+    const bar = { onCard: () => undefined, onRival: () => undefined, peek: async (_: number, begun?: () => void) => begun?.(), unpeek: async () => undefined };
+    const session = new Session(bar as never);
+    const state = aTable({ chair: 1, people: ['me', 'friend', null, null] });
+    Object.assign((session as unknown as { game: object }).game, { ticket: { key: table, code: new Uint8Array(8) }, state, peek: async (key: { toBase58(): string }) => { asked.push(key.toBase58()); return null; } });
+    vi.useFakeTimers();
+    for (const seat of [1, 2] as const) {
+      useScreen.getState().set({ ...blank(), stage: 'playing' });
+      const done = session.peek(seat);
+      await vi.runAllTimersAsync();
+      await done;
+    }
+    vi.useRealTimers();
+    expect(asked).toEqual([handPda(table, 2).toBase58(), sealedPda(table).toBase58()]);
   });
 });

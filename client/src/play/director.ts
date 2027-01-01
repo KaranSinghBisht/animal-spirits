@@ -1,10 +1,12 @@
-import { EVENT, type HandState, NONE, PHASE, type TableEvent, type TableState } from '../chain/state';
+import { EVENT, type HandState, NONE, PHASE, someonePlays, type TableEvent, type TableState } from '../chain/state';
 import { type Asset, type Bar, type Seat } from '../scene/types';
 import { useScreen } from './store';
 import { ANIMAL_NAME, animalAt, ASSET_NAME, assetAt, claim, nextOdds, oddsLine } from './words';
 
 /** Your cards normally arrive with the deal. The table waits a minute for you, so a slow network gets most of that. */
 const HAND_WAIT_MS = 20_000;
+/** Once only house animals are left, the program hurries too. */
+const FAST = 3;
 
 /** Plays the table's events back in the 3D bar, one after another, and only then lets you move. */
 export class Director {
@@ -18,6 +20,9 @@ export class Director {
   /** The round that was dealt face down to you because your cards were late. */
   private blind = 0;
   private finished = false;
+  /** More happened than the table still remembers, so the bar has to be set again instead of played on. */
+  private behind = false;
+  private stopped = false;
 
   constructor(private readonly bar: Bar, private readonly ended: (table: TableState) => void) {}
 
@@ -25,16 +30,29 @@ export class Director {
   async rejoin(table: TableState, hand: HandState): Promise<void> {
     this.latest = table;
     this.hand = hand;
-    this.running = true;
     this.seen = Math.max(0, ...table.events.map((event) => event.no + 1));
-    const { set } = useScreen.getState();
-    set({ alive: [...table.alive], counts: [...table.cards], calls: [...table.calls], asset: table.asset, caption: 'Your chair is still warm.' });
-    this.bar.setSpeed(6);
-    for (const seat of [0, 1, 2, 3] as const) if (!table.alive[seat]) await this.bar.answer(seat, true);
-    this.bar.callAsset(assetAt(table.asset));
-    await this.layOut(table, hand);
-    this.bar.setSpeed(1);
+    this.behind = true;
     await this.run();
+  }
+
+  /** The visitor has left this table. Whatever is still moving finishes, and nothing more is shown or reported. */
+  stop(): void {
+    this.stopped = true;
+    this.queue = [];
+  }
+
+  /** Sets the bar the way the table is now, without what happened in between. */
+  private async catchUp(table: TableState): Promise<void> {
+    const { alive, set } = useScreen.getState();
+    set({ alive: [...table.alive], counts: [...table.cards], calls: [...table.calls], asset: table.asset, selected: [], caption: 'Your chair is still warm.' });
+    this.bar.setSpeed(6);
+    for (const seat of [0, 1, 2, 3] as const) if (!table.alive[seat] && alive[seat]) await this.bar.answer(seat, true);
+    this.bar.callAsset(assetAt(table.asset));
+    const mine = this.hand?.round === table.round ? this.hand : null;
+    this.blind = table.alive[0] && !mine ? table.round : 0;
+    if (mine) await this.layOut(table, mine);
+    else await this.bar.deal(table.cards as [number, number, number, number], []);
+    this.bar.setSpeed(1);
   }
 
   /** All five of yours are dealt, so each lands in its own place. Then the ones already played leave again. */
@@ -54,20 +72,31 @@ export class Director {
   }
 
   take(table: TableState): void {
+    if (this.stopped) return;
     this.latest = table;
-    for (const event of table.events) if (event.no >= this.seen) this.queue.push({ event, table });
+    // The table remembers its last couple of dozen events. A phone that slept for minutes has missed some for good.
+    if ((table.events[0]?.no ?? 0) > this.seen) [this.queue, this.behind] = [[], true];
+    else for (const event of table.events) if (event.no >= this.seen) this.queue.push({ event, table });
     this.seen = Math.max(this.seen, ...table.events.map((event) => event.no + 1));
-    if (!table.alive[0]) this.bar.setSpeed(3);
+    if (!someonePlays(table)) this.bar.setSpeed(FAST);
     if (!this.running) void this.run();
   }
 
   private async run(): Promise<void> {
     this.running = true;
-    useScreen.getState().set({ yourMove: false });
-    for (let next = this.queue.shift(); next; next = this.queue.shift()) {
-      if (next.table.alive[0]) this.bar.setSpeed(this.queue.length > 4 ? 1.7 : 1);
-      await this.show(next.event, next.table);
+    // What went wrong with your last move is old news once the game goes on.
+    useScreen.getState().set({ yourMove: false, ...(this.queue.length && { problem: null }) });
+    while (this.behind && this.latest && !this.stopped) {
+      this.behind = false;
+      await this.catchUp(this.latest);
     }
+    for (let next = this.queue.shift(); next; next = this.queue.shift()) {
+      if (someonePlays(next.table)) this.bar.setSpeed(this.queue.length > 4 ? 1.7 : 1);
+      await this.show(next.event, next.table);
+      if (this.stopped) return;
+      if (this.behind) return this.run();
+    }
+    if (this.stopped) return;
     const { hand, latest } = this;
     if (this.blind && latest && hand?.round === this.blind && latest.round === this.blind) {
       this.blind = 0;
@@ -81,7 +110,7 @@ export class Director {
   /** Everything has been shown: hand the table over to the person, or wait for the next animal. */
   private settle(): void {
     const table = this.latest;
-    if (!table) return;
+    if (!table || this.stopped) return;
     const yours = table.phase === PHASE.turn && table.turn === 0 && table.alive[0] === true && this.hand?.round === table.round;
     const turn = table.phase === PHASE.turn ? (table.turn as Seat) : null;
     this.bar.turn(turn);
@@ -185,7 +214,7 @@ export class Director {
   }
 
   private async win(event: TableEvent): Promise<void> {
-    useScreen.getState().set({ caption: event.seat === 0 ? 'Last animal sitting. All twenty tokens are yours.' : `${this.name(event.seat)} takes the table.` });
+    useScreen.getState().set({ caption: event.seat === 0 ? 'Last animal sitting. The table is yours.' : `${this.name(event.seat)} takes the table.` });
     this.bar.setSpeed(1);
     await this.bar.win(event.seat as Seat);
   }

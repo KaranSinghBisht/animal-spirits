@@ -2,24 +2,30 @@
 
 use animal_spirits::logic::cards::{honest, mood};
 use animal_spirits::logic::house::{decide, Move, Sees};
-use animal_spirits::logic::rules::{call, must_call, play, shuffle, step};
+use animal_spirits::logic::rules::{back, call, moved, must_call, play, shuffle, step};
 use animal_spirits::state::*;
 use anchor_lang::prelude::Pubkey;
 
-fn table(animals: [u8; 4]) -> Table {
+/// Seat 0 is a person, like whoever opened the table. `people` says how many of the others are too.
+fn table_for(people: usize, animals: [u8; 4]) -> Table {
     Table {
-        host: Pubkey::default(), player: Pubkey::default(), nonce: 0, bump: 0, phase: SEATED, animals,
-        alive: [true; 4], cards: [0; 4], calls: [0; 4], out: [0; 4], round: 0, asset: 0, turn: 0, start: 0, last_seat: NONE,
-        last_count: 0, claimed: 0, ringing: NONE, winner: NONE, settled: false, next_at: 0, prices: [0; 4],
-        moves: [0; 4], commitment: [0; 32], vrf: [0; 32], salt: [0; 32], event_count: 0,
+        people: std::array::from_fn(|seat| if seat < people { Pubkey::new_from_array([seat as u8 + 1; 32]) } else { HOUSE }),
+        nonce: 0, opened_at: 0, phase: SEATED, animals, alive: [true; 4], cards: [0; 4], calls: [0; 4], out: [0; 4],
+        missed: [0; 4], collected: [false; 4], round: 0, asset: 0, turn: 0, start: 0, last_seat: NONE,
+        last_count: 0, claimed: 0, ringing: NONE, winner: NONE, next_at: 0, prices: [0; 4],
+        moves: [0; 4], commitment: [0; 32], vrf: [0; 32], salts: [[0; 32]; 4], event_count: 0,
         events: [Event::default(); EVENTS],
     }
 }
 
+fn table(animals: [u8; 4]) -> Table {
+    table_for(1, animals)
+}
+
 fn sealed(n: u32) -> Sealed {
-    let mut salt = [0; 32];
-    salt[..4].copy_from_slice(&n.to_le_bytes());
-    Sealed { table: Pubkey::default(), salt, vrf: [0; 32], seed: [0; 32], hands: [[0; 5]; 4], left: [0; 4], last_cards: [NONE; 2] }
+    let mut salts = [[0; 32]; 4];
+    salts[0][..4].copy_from_slice(&n.to_le_bytes());
+    Sealed { table: Pubkey::default(), code: [0; 8], salts, vrf: [0; 32], seed: [0; 32], hands: [[0; 5]; 4], left: [0; 4], last_cards: [NONE; 2] }
 }
 
 struct Played { table: Table, seconds: i64, plays: u32, lies: u32, calls: u32, right: u32 }
@@ -97,7 +103,7 @@ fn the_phone_never_rings_a_fourth_time_and_the_seed_comes_out_only_at_the_end() 
     let mut secret = sealed(1);
     shuffle(&mut early, &mut secret, [9; 32], 0);
     step(&mut early, &mut secret, 1, None).unwrap();
-    assert_eq!((early.vrf, early.salt), ([0; 32], [0; 32]));
+    assert_eq!((early.vrf, early.salts), ([0; 32], [[0; 32]; 4]));
     assert_ne!(early.commitment, [0; 32]);
 }
 
@@ -127,17 +133,110 @@ fn a_call_gives_nothing_away_until_the_next_tick() {
     assert_eq!((truth.1, lie.1), (0, 3), "the phone rings for whoever was wrong");
 }
 
+/// Plays until the game is over. `moves` says whether the person in a seat acts at all; if not, their time runs out.
+fn with_people(people: usize, n: u32, moves: impl Fn(u8) -> bool) -> (Table, i64) {
+    let (mut table, mut secret) = (table_for(people, [2, 0, 3, 1]), sealed(n));
+    shuffle(&mut table, &mut secret, [9; 32], 0);
+    let mut now = 0;
+    for _ in 0..900 {
+        if table.phase == OVER { break; }
+        let seat = table.turn;
+        if table.phase == TURN && table.is_person(usize::from(seat)) && moves(seat) {
+            now += 3;
+            let left = secret.left[usize::from(seat)];
+            if must_call(&table) { call(&mut table, seat, now).unwrap() } else { play(&mut table, &mut secret, seat, left & left.wrapping_neg(), now).unwrap() }
+            moved(&mut table, seat);
+        } else {
+            now = now.max(table.next_at);
+            step(&mut table, &mut secret, now, None).unwrap();
+        }
+    }
+    (table, now)
+}
+
+#[test]
+fn any_number_of_people_can_finish_a_game() {
+    for people in 1..=4 {
+        for n in 0..300 {
+            let (table, _) = with_people(people, n, |_| true);
+            assert_eq!(table.phase, OVER, "{people} people, game {n}");
+            assert_eq!(table.missed, [0; 4]);
+            let mut order = table.out;
+            order.sort_unstable();
+            assert_eq!(order, [0, 1, 2, 3], "everyone but the winner leaves in turn");
+        }
+    }
+}
+
+/// One friend closes their laptop. The others wait for them twice, and then hardly at all.
+#[test]
+fn a_friend_who_leaves_does_not_hold_up_the_table() {
+    for n in 0..200 {
+        let (table, seconds) = with_people(3, n, |seat| seat != 1);
+        assert_eq!(table.phase, OVER);
+        assert!(seconds < 12 * 60, "game {n} took {seconds} seconds");
+    }
+}
+
+#[test]
+fn coming_back_wins_the_wait_back() {
+    let (mut table, mut secret) = (table_for(2, [2, 0, 3, 1]), sealed(4));
+    shuffle(&mut table, &mut secret, [9; 32], 0);
+    step(&mut table, &mut secret, 0, None).unwrap();
+    let waits = |table: &mut Table, secret: &mut Sealed, missed: u8| {
+        (table.turn, table.last_seat, table.phase, table.missed[1]) = (0, NONE, TURN, missed);
+        (secret.left[0], table.cards) = (0b11111, [5; 4]);
+        play(table, secret, 0, 1, 1000).unwrap();
+        assert_eq!(table.turn, 1);
+        table.next_at - 1000
+    };
+    let (patient, gone) = (waits(&mut table, &mut secret, 0), waits(&mut table, &mut secret, 2));
+    assert!(patient >= 30 && gone <= 6, "{patient} {gone}");
+    moved(&mut table, 1);
+    assert_eq!(table.missed[1], 0);
+}
+
+/// Saying you're here gives you your turn back once. It can't be used to hold up the table.
+#[test]
+fn saying_you_are_here_gives_your_turn_back() {
+    let (mut table, mut secret) = (table_for(2, [2, 0, 3, 1]), sealed(4));
+    shuffle(&mut table, &mut secret, [9; 32], 0);
+    step(&mut table, &mut secret, 0, None).unwrap();
+    (table.phase, table.turn, table.next_at) = (TURN, 1, 1002);
+    table.missed[1] = 2;
+    back(&mut table, 1, 1000);
+    assert_eq!((table.missed[1], table.next_at), (0, 1030));
+    back(&mut table, 1, 1020);
+    assert_eq!(table.next_at, 1030, "a second time adds nothing");
+    table.missed[0] = 2;
+    back(&mut table, 0, 1020);
+    assert_eq!((table.missed[0], table.next_at), (0, 1030), "it is not their turn");
+}
+
+/// Only house animals have tells, and only a person's card places are shown.
+#[test]
+fn people_have_no_tells() {
+    for n in 0..300 {
+        let (table, _) = with_people(4, n, |_| true);
+        assert!(table.events.iter().filter(|event| event.kind == EV_PLAY).all(|event| event.c == 0));
+        let (table, _) = with_people(1, n, |_| true);
+        assert!(table.events.iter().filter(|event| event.kind == EV_PLAY && event.seat > 0).all(|event| event.b == 0));
+    }
+}
+
 /// The browser re-deals finished games with its own copy of these functions. Both sides test against this file.
 #[test]
 fn the_browser_deals_the_same_cards() {
     use animal_spirits::logic::cards::{commitment, deck, fatal_call, seed};
     let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     let rows: Vec<String> = (0u8..6).map(|n| {
-        let (vrf, salt) = ([n.wrapping_mul(41).wrapping_add(3); 32], [n.wrapping_mul(17).wrapping_add(9); 32]);
-        let seed = seed(&vrf, &salt);
+        let vrf = [n.wrapping_mul(41).wrapping_add(3); 32];
+        // One person's bytes, then two people's, and so on. A house animal has none.
+        let salts: [[u8; 32]; 4] = std::array::from_fn(|seat| if seat <= usize::from(n) % 4 { [n.wrapping_mul(17).wrapping_add(9 + seat as u8); 32] } else { [0; 32] });
+        let seed = seed(&vrf, &salts);
         let decks: Vec<Vec<u8>> = (1..=4).map(|round| deck(&seed, round).to_vec()).collect();
         let fatal: Vec<u8> = (0..4).map(|seat| fatal_call(&seed, seat)).collect();
-        format!(r#"{{"vrf":"{}","salt":"{}","commitment":"{}","decks":{decks:?},"fatal":{fatal:?}}}"#, hex(&vrf), hex(&salt), hex(&commitment(&seed)))
+        format!(r#"{{"vrf":"{}","salts":{:?},"commitment":"{}","decks":{decks:?},"fatal":{fatal:?}}}"#, hex(&vrf), salts.map(|salt| hex(&salt)), hex(&commitment(&seed)))
     }).collect();
     let fresh = format!("[\n  {}\n]\n", rows.join(",\n  "));
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../client/test/deals.json");

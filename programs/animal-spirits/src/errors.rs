@@ -16,4 +16,16 @@ pub enum GameError {
     BadAccount,
     #[msg("Pick four different animals")]
     BadAnimals,
+    #[msg("Somebody already plays that animal")]
+    SeatTaken,
+    #[msg("You already have a seat at this table")]
+    AlreadySeated,
+    #[msg("You don't have a seat at this table")]
+    NotSeated,
+    #[msg("Only the person who opened the table can deal")]
+    NotYourTable,
+    #[msg("That link doesn't open this table. Ask your friend to send it again")]
+    WrongCode,
+    #[msg("Every table in the bar is taken. Try again in a few minutes")]
+    BarFull,
 }

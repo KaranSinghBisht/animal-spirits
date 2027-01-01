@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { EVENT, type HandState, NONE, PHASE, type TableState } from '../src/chain/state';
+import { EVENT, type HandState, PHASE } from '../src/chain/state';
 import { Director } from '../src/play/director';
 import { blank, useScreen } from '../src/play/store';
 import type { Bar } from '../src/scene/types';
+import { aTable } from './a-table';
 
 const acts: string[] = [];
 const act = (name: string) => vi.fn(async (...args: unknown[]) => void acts.push(`${name} ${JSON.stringify(args)}`));
@@ -11,11 +12,7 @@ const bar = Object.fromEntries(
 ) as unknown as Bar;
 
 const hand: HandState = { round: 1, cards: [2, 0, 4, 1, 3], left: 31 };
-const table = (change: Partial<TableState>): TableState => ({
-  phase: PHASE.turn, animals: [3, 2, 0, 1], alive: [true, true, true, true], cards: [5, 5, 5, 5], calls: [0, 0, 0, 0], out: [0, 0, 0, 0],
-  round: 1, asset: 2, turn: 0, lastSeat: NONE, lastCount: 0, claimed: 0, ringing: NONE, winner: NONE, settled: false, nextAt: 0, prices: [], moves: [0, 0, 0, 0],
-  commitment: new Uint8Array(32), vrf: new Uint8Array(32), salt: new Uint8Array(32), events: [], host: null as never, ...change,
-});
+const table = aTable;
 const event = (no: number, kind: number, seat: number, a = 0, b = 0, c = 0) => ({ no, kind, seat, a, b, c });
 const quiet = () => new Promise((done) => setTimeout(done, 5));
 
@@ -51,7 +48,7 @@ describe('the director', () => {
   it('waits for a late hand instead of showing the last round’s cards', async () => {
     const director = new Director(bar, () => undefined);
     director.takeHand(hand);
-    director.take(table({ round: 2, events: [event(5, EVENT.deal, 0, 2, 2)] }));
+    director.take(table({ round: 2, events: [event(0, EVENT.deal, 0, 2, 2)] }));
     await quiet();
     expect(acts.some((line) => line.startsWith('deal'))).toBe(false);
     director.takeHand({ round: 2, cards: [1, 1, 1, 1, 1], left: 31 });
@@ -105,8 +102,68 @@ describe('the director', () => {
     expect(acts.filter((line) => /^(answer|win)/.test(line))).toEqual(['answer [3,true]', 'win [0]']);
     expect(ended).toHaveBeenCalledTimes(1);
     expect(useScreen.getState().alive[3]).toBe(false);
-    director.take(table({ phase: PHASE.over, winner: 0, settled: true }));
+    director.take(table({ phase: PHASE.over, winner: 0 }));
     await quiet();
     expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets the bar again when more happened than the table still remembers', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    director.take(table({ events: [event(0, EVENT.deal, 0, 2, 1)] }));
+    await quiet();
+    acts.length = 0;
+    // A phone slept through 40 events, your own fall and the bull's among them.
+    director.take(table({ round: 5, asset: 1, alive: [false, true, true, false], cards: [0, 3, 2, 0], calls: [2, 1, 0, 3], turn: 1, events: [event(41, EVENT.play, 2, 1)] }));
+    await quiet();
+    expect(useScreen.getState()).toMatchObject({ alive: [false, true, true, false], counts: [0, 3, 2, 0], calls: [2, 1, 0, 3], yourMove: false });
+    expect(acts.filter((line) => line.startsWith('answer'))).toEqual(['answer [0,true]', 'answer [3,true]']);
+    expect(acts).toContain('deal [[0,3,2,0],[]]');
+    expect(acts.some((line) => line.startsWith('play'))).toBe(false);
+  });
+
+  it('gives you your cards after a gap as soon as they arrive', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    director.take(table({ events: [event(0, EVENT.deal, 0, 2, 1)] }));
+    await quiet();
+    director.take(table({ round: 4, events: [event(30, EVENT.deal, 0, 2, 4)] }));
+    await quiet();
+    expect(useScreen.getState().yourMove).toBe(false);
+    director.takeHand({ round: 4, cards: [1, 1, 1, 1, 1], left: 31 });
+    await vi.waitFor(() => expect(useScreen.getState().yourMove).toBe(true));
+    expect(acts).toContain('deal [[5,5,5,5],["BTC","BTC","BTC","BTC","BTC"]]');
+  });
+
+  it('shows and reports nothing more once the visitor has left', async () => {
+    const ended = vi.fn();
+    const director = new Director(bar, ended);
+    director.take(table({ phase: PHASE.over, winner: 2, events: [event(0, EVENT.answer, 3, 1, 2), event(1, EVENT.win, 2)] }));
+    director.stop();
+    await quiet();
+    director.take(table({ phase: PHASE.over, winner: 2, events: [event(2, EVENT.win, 2)] }));
+    await quiet();
+    expect(ended).not.toHaveBeenCalled();
+    expect(acts.some((line) => line.startsWith('win'))).toBe(false);
+  });
+
+  it('drops an old error once the game goes on', async () => {
+    const director = new Director(bar, () => undefined);
+    director.takeHand(hand);
+    director.take(table({ events: [event(0, EVENT.deal, 0, 2, 1)] }));
+    await quiet();
+    useScreen.getState().set({ problem: 'It isn’t your turn.' });
+    director.take(table({ turn: 1, events: [event(1, EVENT.play, 0, 1, 1)] }));
+    await quiet();
+    expect(useScreen.getState().problem).toBeNull();
+  });
+
+  it('hurries only once nobody is left to wait for', async () => {
+    const director = new Director(bar, () => undefined);
+    director.take(table({ people: ['me', null, 'friend', null], alive: [false, true, true, true] }));
+    expect(acts).not.toContain('setSpeed [3]');
+    director.take(table({ people: ['me', null, 'friend', null], alive: [false, true, false, true] }));
+    expect(acts).toContain('setSpeed [3]');
+    await quiet();
   });
 });

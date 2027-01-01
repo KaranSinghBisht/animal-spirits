@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { mustCall, NONE } from '../chain/state';
+import { friendsAt, mustCall, NONE, PATIENCE, PHASE, someonePlays, type TableState } from '../chain/state';
 import { tableNow } from '../chain/time';
 import type { Session } from '../play/session';
 import { useScreen } from '../play/store';
@@ -7,8 +7,9 @@ import { ANIMAL_NAME, ASSET_NAME, assetAt, claim } from '../play/words';
 
 export function Moves({ session }: { session: Session }) {
   const { yourMove, table, hand, selected, sending, leaning, animals, problem, alive } = useScreen();
-  if (!alive[0]) return <p className="hint">You’re out. The rest of the game is playing at triple speed.</p>;
-  if (!yourMove || !table || !hand) return problem ? <p className="hint bad">{problem}</p> : null;
+  if (!alive[0]) return <Out table={table} session={session} />;
+  if (table && (table.missed[0] ?? 0) >= PATIENCE) return <p className="hint bad">You were away, so the table is playing for you. Click, tap or press a key to take over.</p>;
+  if (!yourMove || !table || !hand) return problem ? <p className="hint bad">{problem}</p> : <Friend table={table} />;
   const asset = assetAt(table.asset);
   const last = table.lastSeat;
   const forced = mustCall(table);
@@ -17,7 +18,7 @@ export function Moves({ session }: { session: Session }) {
   return (
     <section className="moves">
       <p className={`hint ${problem ? 'bad' : ''}`}>{problem ?? advice({ forced, picked: selected.length, lying, asset: ASSET_NAME[asset], rival: last !== NONE && rival ? ANIMAL_NAME[rival] : null, claimed: claim(table.lastCount, asset) })}</p>
-      <Clock until={table.nextAt} />
+      <Clock until={table.nextAt} warn={friendsAt(table).length ? 10 : 20} says={(left) => `The table plays for you in ${seconds(left)}.`} />
       <Keys session={session} asset={table.asset} cards={hand.cards} left={hand.left} selected={selected} />
       <div className="row">
         {!forced && (
@@ -30,6 +31,29 @@ export function Moves({ session }: { session: Session }) {
         )}
       </div>
     </section>
+  );
+}
+
+function Out({ table, session }: { table: TableState | null; session: Session }) {
+  if (!table || !someonePlays(table)) return <p className="hint">You’re out. The rest of the game is playing at triple speed.</p>;
+  return (
+    <section className="moves">
+      <p className="hint">You’re out, but the game isn’t over for your friends. Stay to see who wins and pick up your hats.</p>
+      <button className="quiet" onClick={() => session.home()}>Leave</button>
+    </section>
+  );
+}
+
+/** While a friend decides. House animals never take long enough to need this. */
+function Friend({ table }: { table: TableState | null }) {
+  const { turn, animals } = useScreen();
+  const animal = turn ? animals[turn] : undefined;
+  if (!table || !turn || !animal || table.phase !== PHASE.turn || table.turn !== turn || !table.people[turn]) return null;
+  return (
+    <div className="hint">
+      <p>Your friend, the {ANIMAL_NAME[animal]}, is thinking.</p>
+      <Clock until={table.nextAt} warn={10} says={(left) => `The table plays for them in ${seconds(left)}.`} />
+    </div>
   );
 }
 
@@ -58,10 +82,12 @@ function Keys({ session, asset, cards, left, selected }: KeysProps) {
   );
 }
 
-const WARN_SECONDS = 20;
+const seconds = (count: number): string => `${count} second${count === 1 ? '' : 's'}`;
 
-/** The table waits a minute, then plays your first card for you. */
-function Clock({ until }: { until: number }) {
+interface ClockProps { until: number; warn: number; says(left: number): string }
+
+/** Nobody can hold up the table: it plays the first card for whoever takes too long. */
+function Clock({ until, warn, says }: ClockProps) {
   const [left, setLeft] = useState(Infinity);
   useEffect(() => {
     const tick = () => setLeft(Math.max(0, Math.ceil(until - tableNow())));
@@ -69,7 +95,7 @@ function Clock({ until }: { until: number }) {
     const timer = setInterval(tick, 500);
     return () => clearInterval(timer);
   }, [until]);
-  return left > WARN_SECONDS ? null : <p className="hint bad">The table plays for you in {left} seconds.</p>;
+  return left > warn ? null : <p className="hint bad">{says(left)}</p>;
 }
 
 type Turn = { forced: boolean; picked: number; lying: boolean; asset: string; rival: string | null; claimed: string };

@@ -57,13 +57,13 @@ export class Witness {
   /** null means this browser has no note of it, so it can't say. */
   judge(end: TableState): Verdict {
     const { salt, fingerprint, hands } = this.notes;
-    const seed = seedOf(end.vrf, end.salt);
+    const seed = seedOf(end.vrf, end.salts);
     const rounds = Object.keys(hands).map(Number);
     return {
-      fingerprint: fingerprint && matches(end.vrf, end.salt, Uint8Array.from(fingerprint)),
-      salt: salt && same(salt, end.salt),
+      fingerprint: fingerprint && matches(end.vrf, end.salts, Uint8Array.from(fingerprint)),
+      salt: salt && same(salt, end.salts[end.chair] ?? []),
       hands: rounds.length,
-      wrong: rounds.filter((round) => !same(hands[round] ?? [], handOf(seed, round, 0))),
+      wrong: rounds.filter((round) => !same(hands[round] ?? [], handOf(seed, round, end.chair))),
     };
   }
 

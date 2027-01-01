@@ -18,6 +18,13 @@
   .moves .plate, .moves .call { font-size: 15px; padding: 13px 8px 11px; }
   .animals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
   .animal { width: auto; padding: 10px 12px; }
+  .chairs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .chairs li { width: auto; padding: 8px 10px; font-size: 14px; }
+  .invite { flex-wrap: wrap; justify-content: center; }
+  .invite input { flex-basis: 100%; }
+  /* On the top edge, so the lamps below keep their place. */
+  .seats li { position: relative; }
+  .seats .friend { position: absolute; right: 5px; top: -8px; margin: 0; font-size: 11px; line-height: 1.3; }
   .lobby { top: auto; bottom: 28px; right: 24px; gap: 12px; }
   .lobby:has(.rules) h1 { font-size: 40px; }
   .rules { font-size: 15px; }
@@ -55,6 +62,9 @@
   .pick, .over { padding: 30px 14px 12px; gap: 8px; }
   .pick h2, .over h2 { font-size: 28px; }
   .animal { width: 172px; padding: 8px 10px; }
+  .chairs li { width: 150px; padding: 5px 9px; font-size: 12px; }
+  .chairs strong { font-size: 15px; }
+  .wincard img { width: 240px; }
   .animal span { font-size: 13px; }
   .stamp { font-size: 54px; border-width: 5px; padding: 12px 20px 2px; }
 }

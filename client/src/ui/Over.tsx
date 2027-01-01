@@ -1,43 +1,49 @@
 import { useState } from 'react';
-import { explorerUrl } from '../chain/txlog';
+import { friendsAt, type TableState } from '../chain/state';
 import type { Session } from '../play/session';
 import { useScreen } from '../play/store';
 import { ANIMAL_NAME, HAT_NAME } from '../play/words';
+import type { Animal } from '../scene/types';
 import { DealCheck } from './DealCheck';
+import { WinCard } from './WinCard';
 
 export function Over({ session }: { session: Session }) {
-  const { table, animals, payout, payoutTx } = useScreen();
+  const { table, animals } = useScreen();
   const [checking, setChecking] = useState(false);
   if (!table) return null;
   const won = table.winner === 0;
-  const winner = animals[table.winner];
   const mine = table.out[0] || 9;
-  const hats = animals.filter((_, seat) => seat > 0 && (table.out[seat] ?? 0) > 0 && (table.out[seat] ?? 0) < mine);
+  const beaten = animals.filter((_, seat) => seat > 0 && (table.out[seat] ?? 0) > 0 && (table.out[seat] ?? 0) < mine);
+  const friends = friendsAt(table).length;
   return (
     <section className="over">
-      <h2>{won ? 'Last animal sitting' : winner ? `The ${ANIMAL_NAME[winner]} takes it` : 'Closing time'}</h2>
-      <p className="lede">{won ? 'Four SOL cards, four Bitcoin, four Ether, four gold and four cash.' : 'Your five cards went with the pot.'}</p>
-      {hats.length > 0 && <p>You outlasted {hats.length === 1 ? 'one animal' : `${hats.length} animals`} and keep: {hats.map((animal) => HAT_NAME[animal]).join(', ')}.</p>}
-      <Payout session={session} state={payout} won={won} signature={payoutTx} />
+      <h2>{headline(table, animals)}</h2>
+      <p className="lede">{beaten.length ? `You outlasted ${beaten.length === 1 ? 'one animal' : `${beaten.length} animals`} and keep: ${beaten.map((animal) => HAT_NAME[animal]).join(', ')}.` : 'First one out. No hats this time.'}</p>
+      <Hats session={session} />
       <div className="row">
-        <button className="plate" onClick={() => session.again()} disabled={payout === 'paying' || payout === 'failed'}>Deal me in again</button>
+        {friends > 0 && <button className="plate" onClick={() => void session.rematch()}>Same table again</button>}
+        <button className={friends > 0 ? 'quiet' : 'plate'} onClick={() => session.again('house')}>{friends > 0 ? 'Play the house' : 'Deal me in again'}</button>
+        {friends === 0 && <button className="quiet" onClick={() => session.again('friends')}>Play with friends</button>}
         <button className="quiet" onClick={() => setChecking((open) => !open)} aria-expanded={checking}>Check the deal</button>
       </div>
+      {won && !checking && <WinCard win={{ me: animals[0] as Animal, beaten, friends, rounds: table.round }} />}
       {checking && <DealCheck table={table} judge={session.judge} />}
     </section>
   );
 }
 
-interface PayoutProps { session: Session; state: string; won: boolean; signature: string | null }
+function headline(table: TableState, animals: Animal[]): string {
+  const winner = animals[table.winner];
+  if (table.winner === 0) return 'Last animal sitting';
+  if (!winner) return 'Closing time';
+  return table.people[table.winner] ? `Your friend, the ${ANIMAL_NAME[winner]}, takes it` : `The ${ANIMAL_NAME[winner]} takes it`;
+}
 
-function Payout({ session, state, won, signature }: PayoutProps) {
-  if (state === 'paying') return <p className="small" role="status">{won ? 'The vault is paying you on Solana…' : 'Writing the result to Solana…'}</p>;
-  if (state === 'failed') return <p className="small">Solana didn’t answer. <button className="link" onClick={() => void session.retryPayout()}>Try again</button></p>;
-  if (!signature) return null;
-  return (
-    <p className="small">
-      {won ? 'All twenty cards paid from the vault, as tokens. ' : 'The result is on Solana. '}
-      <a href={explorerUrl(signature)} target="_blank" rel="noreferrer">See the transaction</a>
-    </p>
-  );
+function Hats({ session }: { session: Session }) {
+  const { hats, record } = useScreen();
+  if (hats === 'collecting') return <p className="small" role="status">Writing it down…</p>;
+  if (hats === 'failed') return <p className="small">The rollup didn’t write this game down. <button className="link" onClick={() => void session.collect()}>Try again</button></p>;
+  if (hats === 'gone') return <p className="small">This table closed before your hats could be picked up. Tables stay for five minutes after a game.</p>;
+  if (!record) return null;
+  return <p className="small">{record.games === 1 ? 'Your first game' : `${record.games} games so far`}, {record.wins === 1 ? '1 win' : `${record.wins} wins`}.</p>;
 }

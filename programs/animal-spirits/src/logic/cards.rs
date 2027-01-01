@@ -17,10 +17,13 @@ const FATAL: u8 = 2;
 const ASSET: u8 = 3;
 const MOOD: u8 = 4;
 
-pub fn seed(vrf: &[u8; 32], salt: &[u8; 32]) -> [u8; 32] {
+/// The random draw plus every person's own bytes, in seat order. A house animal's are zero.
+pub fn seed(vrf: &[u8; 32], salts: &[[u8; 32]; SEATS]) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(vrf);
-    hash.update(salt);
+    for salt in salts {
+        hash.update(salt);
+    }
     hash.finalize().into()
 }
 

@@ -8,7 +8,8 @@ const join = (...parts: (Uint8Array | number[])[]): Uint8Array => Uint8Array.fro
 const draw = (seed: Uint8Array, label: number, a: number, b: number): Uint8Array => sha256(join(seed, [label, a, b]));
 const word = (bytes: Uint8Array, index: number): number => (bytes[index * 2] ?? 0) | ((bytes[index * 2 + 1] ?? 0) << 8);
 
-export const seedOf = (vrf: Uint8Array, salt: Uint8Array): Uint8Array => sha256(join(vrf, salt));
+/** The random draw plus everyone's own bytes, in the order of the real seats. */
+export const seedOf = (vrf: Uint8Array, salts: Uint8Array[]): Uint8Array => sha256(join(vrf, ...salts));
 
 export function deck(seed: Uint8Array, round: number): number[] {
   const cards = Array.from({ length: DECK }, (_, index) => Math.floor(index / 4));
@@ -25,7 +26,7 @@ export function deck(seed: Uint8Array, round: number): number[] {
 export const handOf = (seed: Uint8Array, round: number, seat: number): number[] => deck(seed, round).slice(seat * 5, seat * 5 + 5);
 export const fatalCall = (seed: Uint8Array, seat: number): number => (word(draw(seed, FATAL, seat, 0), 0) % 3) + 1;
 
-export function matches(vrf: Uint8Array, salt: Uint8Array, commitment: Uint8Array): boolean {
-  const hash = sha256(seedOf(vrf, salt));
+export function matches(vrf: Uint8Array, salts: Uint8Array[], commitment: Uint8Array): boolean {
+  const hash = sha256(seedOf(vrf, salts));
   return hash.every((byte, index) => byte === commitment[index]);
 }

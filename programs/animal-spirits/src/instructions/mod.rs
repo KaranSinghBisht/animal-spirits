@@ -1,6 +1,7 @@
+pub mod bar;
+pub mod clear;
 pub mod crank_ix;
-pub mod finish;
-pub mod setup;
+pub mod deal;
+pub mod deposit;
 pub mod sit;
-pub mod start;
 pub mod turns;

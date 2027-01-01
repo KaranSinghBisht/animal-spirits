@@ -4,11 +4,13 @@ import type { Session } from '../play/session';
 import { useScreen } from '../play/store';
 import type { Animal, Bar } from '../scene/types';
 import { Lobby, Pick, Problem, Seating } from './Lobby';
+import { Announcer } from './Announcer';
 import { Hud } from './Hud';
 import { Moves } from './Moves';
 import { Over } from './Over';
 import { Peek } from './Peek';
 import { Tape } from './Tape';
+import { Waiting } from './Waiting';
 
 /** `?script` lets our test and film recorder press the same buttons a person would, at full detail. */
 const scripted = new URLSearchParams(location.search).has('script');
@@ -35,12 +37,24 @@ export function App() {
     return () => made.close();
   }, []);
 
-  // While you choose an animal, your key gets its devnet SOL, so sitting down has less to wait for.
+  // While you choose an animal, the rollup lets your key in, so sitting down has less to wait for.
   useEffect(() => {
     if (stage === 'pick') session?.prepare();
   }, [stage, session]);
 
+  useEffect(() => {
+    if (!session) return;
+    const here = (): void => session.here();
+    window.addEventListener('pointerdown', here);
+    window.addEventListener('keydown', here);
+    return () => {
+      window.removeEventListener('pointerdown', here);
+      window.removeEventListener('keydown', here);
+    };
+  }, [session]);
+
   const sit = (animal: Animal): void => {
+    bar?.setSound(useScreen.getState().sound); // Browsers only allow sound after a press, and a guest with a link skips the front page.
     useScreen.getState().set({ stage: 'seating', step: 'Finding you a chair' });
     opening.current?.session.then((joined) => joined.takeSeat(animal), () => undefined);
   };
@@ -49,8 +63,9 @@ export function App() {
     <main className={`app stage-${stage}`}>
       <div className="bar" ref={host} data-open={open === 'open'} data-quality={scripted ? 'full' : undefined} />
       {stage === 'lobby' && <Lobby bar={bar} />}
-      {stage === 'pick' && <Pick sit={sit} />}
-      {stage === 'seating' && <Seating />}
+      {stage === 'pick' && <Pick sit={sit} back={() => (session ? session.home() : useScreen.getState().set({ stage: 'lobby' }))} />}
+      {stage === 'seating' && <Seating session={session} />}
+      {stage === 'waiting' && session && <Waiting session={session} />}
       {stage === 'playing' && session && (
         <>
           <Hud />
@@ -60,6 +75,7 @@ export function App() {
       )}
       {stage === 'over' && session && <Over session={session} />}
       {stage === 'error' && <Problem session={session} />}
+      <Announcer />
       <Tape bar={bar} />
     </main>
   );

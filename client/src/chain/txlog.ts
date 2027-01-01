@@ -3,7 +3,6 @@ import { create } from 'zustand';
 export interface TxRow {
   id: number;
   name: string;
-  layer: 'solana' | 'rollup';
   signature: string;
   ms: number | null;
   status: 'sent' | 'done' | 'failed';
@@ -28,4 +27,3 @@ export const useTxLog = create<TxLog>((set) => ({
   settle: (id, status, ms) => set((log) => ({ rows: log.rows.map((row) => (row.id === id ? { ...row, status, ms } : row)) })),
 }));
 
-export const explorerUrl = (signature: string): string => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;

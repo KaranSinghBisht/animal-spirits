@@ -8,20 +8,23 @@ use super::prices;
 use crate::errors::GameError;
 use crate::state::*;
 
-/// Seconds the table waits so people can follow. One second each once the person is out.
+/// Seconds the table waits so people can follow. One second each once no person is left in the game.
 const AFTER_DEAL: i64 = 5;
 const AFTER_PLAY: i64 = 4;
 const AFTER_CALL: i64 = 1;
 const AFTER_FLIP: i64 = 8;
 const AFTER_PHONE: i64 = 6;
-const HOST_CLOCK: i64 = 60;
 const WATCHING: i64 = 1;
-
-pub const HOST: usize = 0;
+/// Seconds to move, on top of the pause: alone against the house, with friends waiting, and after leaving the table.
+const ALONE_CLOCK: i64 = 60;
+const FRIENDS_CLOCK: i64 = 30;
+const GONE_CLOCK: i64 = 2;
+/// Turns in a row someone may let run out before the table stops waiting for them. Moving in time wins the wait back.
+const PATIENCE: u8 = 2;
 
 pub fn shuffle(table: &mut Table, sealed: &mut Sealed, vrf: [u8; 32], now: i64) {
     sealed.vrf = vrf;
-    sealed.seed = cards::seed(&vrf, &sealed.salt);
+    sealed.seed = cards::seed(&vrf, &sealed.salts);
     table.commitment = cards::commitment(&sealed.seed);
     table.phase = DEALING;
     table.next_at = now;
@@ -34,7 +37,7 @@ pub fn step(table: &mut Table, sealed: &mut Sealed, now: i64, feed: Option<[i64;
     }
     match table.phase {
         DEALING => deal(table, sealed, now, feed),
-        TURN if usize::from(table.turn) == HOST => host_ran_out(table, sealed, now)?,
+        TURN if table.is_person(usize::from(table.turn)) => ran_out(table, sealed, now)?,
         TURN => house_turn(table, sealed, now)?,
         CALLED => flip(table, sealed, now),
         PHONE => answer(table, sealed, now),
@@ -68,11 +71,22 @@ fn deal(table: &mut Table, sealed: &mut Sealed, now: i64, feed: Option<[i64; 4]>
     wait(table, now, AFTER_DEAL);
 }
 
-/// Sets the clock: the host gets a minute, the house a few seconds, and nobody waits for a spectator.
+/// Sets the clock: a person gets time to think, the house a few seconds, and nobody waits for spectators.
 fn wait(table: &mut Table, now: i64, pause: i64) {
-    let pause = if table.alive[HOST] { pause } else { WATCHING };
-    let clock = if table.phase == TURN && usize::from(table.turn) == HOST { HOST_CLOCK } else { 0 };
+    let pause = if table.someone_plays() { pause } else { WATCHING };
+    let seat = usize::from(table.turn);
+    let clock = if table.phase == TURN && table.is_person(seat) { thinking_time(table, seat) } else { 0 };
     table.next_at = now + pause + clock;
+}
+
+fn thinking_time(table: &Table, seat: usize) -> i64 {
+    if table.missed[seat] >= PATIENCE {
+        GONE_CLOCK
+    } else if table.people_count() > 1 {
+        FRIENDS_CLOCK
+    } else {
+        ALONE_CLOCK
+    }
 }
 
 fn after(table: &Table, seat: u8, wants_cards: bool) -> Option<u8> {
@@ -106,12 +120,13 @@ pub fn play(table: &mut Table, sealed: &mut Sealed, seat: u8, mask: u8, now: i64
     table.last_seat = seat;
     table.last_count = count;
     table.claimed += count;
-    let tell = index != HOST && {
+    let person = table.is_person(index);
+    let tell = !person && {
         let mood = cards::mood(&sealed.seed, table.round, table.claimed);
         shows_tell(is_lie(table, sealed), &mood)
     };
-    // Which places a house animal played from would hint at what it still holds.
-    let places = if index == HOST { mask } else { 0 };
+    // A house animal picks by place, so its places would hint at what it still holds. A person's cards lie as they were dealt.
+    let places = if person { mask } else { 0 };
     table.log(EV_PLAY, seat, count, places, u8::from(tell));
     table.turn = after(table, seat, true).or_else(|| after(table, seat, false)).ok_or(GameError::NotReady)?;
     wait(table, now, AFTER_PLAY);
@@ -168,13 +183,34 @@ fn house_turn(table: &mut Table, sealed: &mut Sealed, now: i64) -> Result<()> {
     }
 }
 
-/// The person didn't move in time: play their first card, or call if they have to.
-fn host_ran_out(table: &mut Table, sealed: &mut Sealed, now: i64) -> Result<()> {
+/// Somebody didn't move in time: play their first card, or call if they have to.
+fn ran_out(table: &mut Table, sealed: &mut Sealed, now: i64) -> Result<()> {
+    let seat = table.turn;
+    let index = usize::from(seat);
+    table.missed[index] = table.missed[index].saturating_add(1);
     if must_call(table) {
-        return call(table, HOST as u8, now);
+        return call(table, seat, now);
     }
-    let left = sealed.left[HOST];
-    play(table, sealed, HOST as u8, left & left.wrapping_neg(), now)
+    let left = sealed.left[index];
+    play(table, sealed, seat, left & left.wrapping_neg(), now)
+}
+
+/// A person moved for themselves, so the table waits for them again.
+pub fn moved(table: &mut Table, seat: u8) {
+    table.missed[usize::from(seat)] = 0;
+}
+
+/// Somebody the table had stopped waiting for is here again. If it's their turn, they get their full time for it.
+/// Does nothing for anyone else, so nobody can use it to hold up the table.
+pub fn back(table: &mut Table, seat: u8, now: i64) {
+    let index = usize::from(seat);
+    if table.missed[index] < PATIENCE {
+        return;
+    }
+    table.missed[index] = 0;
+    if table.phase == TURN && table.turn == seat {
+        table.next_at = now + thinking_time(table, index);
+    }
 }
 
 fn answer(table: &mut Table, sealed: &mut Sealed, now: i64) {
@@ -202,6 +238,6 @@ fn finish(table: &mut Table, sealed: &Sealed) {
     table.winner = table.start;
     table.phase = OVER;
     table.vrf = sealed.vrf;
-    table.salt = sealed.salt;
+    table.salts = sealed.salts;
     table.log(EV_WIN, table.winner, 0, 0, 0);
 }

@@ -1,6 +1,7 @@
 import { Told } from '../chain/sturdy';
 import { canDraw } from '../scene/device';
 import type { Bar } from '../scene/types';
+import { askedFor } from './invite';
 import { recover, struggled } from './recover';
 import type { Session } from './session';
 import { useScreen } from './store';
@@ -18,6 +19,8 @@ export interface Opening {
 /** Fetches the 3D bar and the Solana code behind the front page, which needs neither to be read or clicked. */
 export function openBar(host: HTMLElement): Opening {
   const { set } = useScreen.getState();
+  // Somebody with a link should never see the front page first and sit down at a table of their own by mistake.
+  if (askedFor() !== null) set({ stage: 'seating', company: 'invited', step: 'Looking for your friend’s table' });
   let made: Bar | undefined;
   let joined: Session | undefined;
   let closed = false;

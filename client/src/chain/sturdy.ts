@@ -1,6 +1,13 @@
 /** An error in words we wrote for the person playing. Anything else is replaced before it reaches the screen. */
 export class Told extends Error {}
 
+/** The program said no. `code` is its own name for the reason. */
+export class Refused extends Told {
+  constructor(readonly code: string, message: string) {
+    super(message);
+  }
+}
+
 export const BUSY = 'Solana devnet is busy. Wait a few seconds, then try again.';
 export const ROLLUP_BUSY = 'The private rollup isn’t answering. Wait a few seconds, then try again.';
 export const UNKNOWN = 'Something went wrong. Wait a few seconds, then try again.';

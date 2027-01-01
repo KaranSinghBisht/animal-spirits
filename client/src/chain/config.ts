@@ -2,24 +2,20 @@ import { PublicKey } from '@solana/web3.js';
 import deployed from '../gen/deployed.json';
 
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
+const node = typeof process === 'undefined' ? {} : process.env;
 
-export const BASE_RPC = env.VITE_BASE_RPC || 'https://api.devnet.solana.com';
-/** Asked when the first server is too busy. This one is MagicBlock's. */
-export const SPARE_RPC = 'https://rpc.magicblock.app/devnet';
-export const TEE_RPC = (env.VITE_TEE_RPC || 'https://devnet-tee.magicblock.app').replace(/\/$/, '');
-
-export const PROGRAM_ID = new PublicKey(deployed.program);
-/** Five card tokens in the order SOL, BTC, ETH, gold, cash; four hats in the order bear, bull, swan, crab. */
-export const CARD_MINTS = deployed.cards.map((key) => new PublicKey(key));
-export const HAT_MINTS = deployed.hats.map((key) => new PublicKey(key));
-export const LOOKUP_TABLE = deployed.lookup ? new PublicKey(deployed.lookup) : null;
+/** The whole game runs here. The page never needs Solana itself. */
+export const TEE_RPC = (env.VITE_TEE_RPC || node.TEE_RPC || 'https://devnet-tee.magicblock.app').replace(/\/$/, '');
+/** Set only while we try out a new version of the program next to the real one. */
+export const PROGRAM_ID = new PublicKey(env.VITE_PROGRAM_ID || node.PROGRAM_ID || deployed.program);
 
 export const VALIDATOR = new PublicKey('MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo');
 export const ORACLE_QUEUE = new PublicKey('5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc');
 export const DELEGATION_PROGRAM = new PublicKey('DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh');
 export const PERMISSION_PROGRAM = new PublicKey('ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1');
-export const TOKEN_PROGRAM = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
-export const ATA_PROGRAM = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
+export const MAGIC_PROGRAM = new PublicKey('Magic11111111111111111111111111111111111111');
+/** Holds the deposits of accounts that live only on the rollup. */
+export const DEPOSITS = new PublicKey('MagicVau1t999999999999999999999999999999999');
 
 /** SOL, BTC, ETH and gold prices, kept live on the rollup by MagicBlock's Pyth pusher. */
 export const FEEDS = [
@@ -28,7 +24,3 @@ export const FEEDS = [
   '5vaYr1hpv8yrSpu8w3K95x22byYxUJCCNCSYJtqVWPvG',
   '9Eko45pM9kMQpz9N5d6Rcki8FMKUeyFb1tWhvixhBHBn',
 ].map((key) => new PublicKey(key));
-
-/** One card of each asset, in the token's smallest unit. The same numbers are in the program. */
-export const CARD_UNITS = [100_000_000, 10_000, 400_000, 1_500, 5_000_000];
-export const CARD_DECIMALS = [9, 8, 8, 6, 6];

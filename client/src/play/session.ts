@@ -1,31 +1,53 @@
-import { Game, type Unfinished } from '../chain/game';
+import { Game, GONE, type Unfinished } from '../chain/game';
 import { guestKey } from '../chain/key';
-import { sealedPda } from '../chain/pdas';
-import { PHASE, type TableState } from '../chain/state';
-import { explain } from '../chain/sturdy';
-import { tableNow } from '../chain/time';
+import { tablePda } from '../chain/pdas';
+import { fromChair, PHASE, type TableState } from '../chain/state';
+import { explain, ROLLUP_BUSY, Told } from '../chain/sturdy';
+import { type Ticket, ticketFrom, written } from '../chain/ticket';
 import type { Verdict } from '../chain/witness';
 import { ANIMALS, type Animal, type Bar, type Player, type Seat } from '../scene/types';
 import { Director } from './director';
-import { fundGuest } from './faucet';
-import { blank, type PeekResult, useScreen } from './store';
+import { askedFor, hideInvite, showInvite } from './invite';
+import { Lookout } from './lookout';
+import { peekAt } from './peeking';
+import { blank, type Company, type Screen, useScreen } from './store';
+import { animalAt } from './words';
 
-/** The randomness usually takes a second or two. */
-const SHUFFLE_MS = 30_000;
-/** A peek must not hold up your turn. */
-const PEEK_MS = 4000;
-const STAMP_MS = 2400;
+const NEXT_TABLE_MS = 3 * 60_000;
+const ASK_AGAIN_MS = 1500;
+const HATS_WORN = 3;
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
+const STARTED = 'That game has already started. Ask your friend for a link to the next one.';
+const BROKEN = 'That link is incomplete. Ask your friend to send it again.';
+const FULL = 'Friends are already playing all four animals at that table.';
+const NO_NEXT_TABLE = 'Your friend hasn’t opened another table. Ask them for a new link.';
+
+/** Why nobody new can sit down at a table, or null if they can. */
+function refusal(table: TableState | null): string | null {
+  if (!table || table.phase === PHASE.over) return GONE;
+  if (table.phase !== PHASE.seated) return STARTED;
+  return table.people.every(Boolean) ? FULL : null;
+}
+
+/** A chair to take: the animals as seen from it, and how to get it on the rollup. */
+interface Chair { animals: Animal[]; seat: number; step: string; take(): Promise<unknown>; thenDeal?: boolean }
 
 /** Joins the chain, the bar and the screen. One instance per page. */
 export class Session {
   private game = new Game(guestKey());
-  private hats: Animal[] = [];
-  private poke: ReturnType<typeof setInterval> | null = null;
-  private ticking = false;
-  private satDown = 0;
-  private purse: Promise<void> | null = null;
+  private worn: Animal[] = [];
   private left: Promise<Unfinished | null> | null = null;
   private closed = false;
+  private director: Director | null = null;
+  private lookout: Lookout | null = null;
+  private racked: Promise<void> = Promise.resolve();
+  /** What the link that brought the visitor here says. */
+  private invited: Ticket | null = null;
+  /** What to try again after it failed. */
+  private failed: Chair | null = null;
+  /** Goes up whenever the visitor walks away, so whatever was still on its way for them stops. */
+  private visit = 0;
 
   constructor(private readonly bar: Bar) {
     bar.onCard((index) => this.toggle(index));
@@ -39,12 +61,35 @@ export class Session {
   /** Quietly done while the visitor reads the front page. */
   async warmUp(): Promise<void> {
     void this.game.signIn().catch(() => undefined);
+    this.racked = this.readTrophies().catch(() => undefined);
+    const asked = askedFor();
+    if (asked !== null) return this.arrive(asked);
     // Looked for at once: someone quick may take a seat before the bar is open, and must not lose the game they left.
     this.left = this.game.unfinished();
     this.left.catch(() => undefined);
     await this.bar.ready.catch(() => undefined);
-    await this.readHats().catch(() => undefined);
+    await this.racked;
     await this.comeBack().catch(() => undefined);
+  }
+
+  /** Somebody opened a link to a table: back into their own chair, or to choosing an animal, or told why neither works. */
+  private async arrive(asked: string): Promise<void> {
+    const { visit } = this;
+    const ticket = ticketFrom(asked);
+    if (!ticket) return this.fail(BROKEN, true);
+    this.screen.set({ stage: 'seating', company: 'invited', step: 'Looking for your friend’s table' });
+    try {
+      const table = await this.game.visit(ticket.key);
+      if (this.closed || visit !== this.visit) return;
+      const mine = table?.people.includes(this.game.me.toBase58()) ? await this.game.unfinished(ticket) : null;
+      if (mine) return await this.rejoin(mine);
+      const no = refusal(table);
+      if (no) return this.fail(no, true);
+      this.invited = ticket;
+      this.screen.set({ stage: 'pick', invite: table });
+    } catch (error) {
+      if (visit === this.visit) this.fail(explain(error));
+    }
   }
 
   /** A refresh in the middle of a game puts you back in your chair. */
@@ -55,91 +100,154 @@ export class Session {
 
   private async rejoin(left: Unfinished): Promise<void> {
     this.left = null;
+    const { visit } = this;
     this.game.resume(left);
-    const animals = left.table.animals.map((index) => ANIMALS[index] as Animal);
-    this.screen.set({ ...blank(), animals, stage: 'seating', step: 'Finding your old chair' });
-    await this.bar.ready;
-    if (this.closed) return;
-    this.screen.set({ stage: 'playing' });
+    const { table, hand, ticket } = left;
+    const animals = table.animals.map(animalAt);
+    const friendly = table.phase === PHASE.seated || table.people.filter(Boolean).length > 1;
+    this.screen.set({ ...blank(), animals, table, company: friendly ? 'friends' : 'house', stage: 'seating', step: 'Finding your old chair' });
+    await Promise.all([this.bar.ready, this.racked]);
     await this.bar.seat(this.players(animals));
     await this.bar.view('seat');
-    this.follow((director) => director.rejoin(left.table, left.hand));
+    if (this.closed || visit !== this.visit) return;
+    if (friendly) this.screen.set({ link: showInvite(written(ticket)) });
+    this.follow(table, hand ? (director) => director.rejoin(table, hand) : undefined);
   }
 
   /** Done while the visitor chooses an animal. If it fails, sitting down tries again and says why. */
   prepare(): void {
     void this.game.signIn().catch(() => undefined);
-    void this.fillPurse().catch(() => undefined);
-  }
-
-  private fillPurse(): Promise<void> {
-    this.purse ??= fundGuest(this.game).finally(() => (this.purse = null));
-    return this.purse;
   }
 
   private players(animals: Animal[]): [Player, Player, Player, Player] {
-    return animals.map((animal, seat): Player => ({ animal, hats: seat === 0 ? this.hats : [] })) as [Player, Player, Player, Player];
+    return animals.map((animal, seat): Player => ({ animal, hats: seat === 0 ? this.worn : [] })) as [Player, Player, Player, Player];
   }
 
-  private async readHats(): Promise<void> {
-    const { hats } = await this.game.holdings();
-    this.hats = hats.flatMap((count, index) => Array.from({ length: Math.min(count, 3) }, () => ANIMALS[index] as Animal));
+  private async readTrophies(): Promise<void> {
+    const { hats, games, wins } = await this.game.trophies();
+    this.worn = hats.flatMap((count, index) => Array.from({ length: Math.min(count, HATS_WORN) }, () => animalAt(index)));
+    this.screen.set({ record: { games, wins } });
   }
 
   async takeSeat(mine: Animal): Promise<void> {
-    if (this.closed) return;
+    const { company, invite } = this.screen;
+    if (company === 'invited' && !invite) return; // Still looking for that table. It will say what's possible.
+    if (invite && this.invited) return this.sitDown(this.chairAt(this.invited, invite, invite.animals.indexOf(ANIMALS.indexOf(mine))));
     const others = (['swan', 'bear', 'bull', 'crab'] as Animal[]).filter((animal) => animal !== mine);
     const animals = [mine, ...others];
-    const { screen } = this;
-    screen.set({ ...blank(), stage: 'seating', animals, step: 'Finding you a chair' });
+    const take = (): Promise<unknown> => this.game.open(animals.map((animal) => ANIMALS.indexOf(animal)));
+    return this.sitDown({ animals, seat: 0, step: 'Opening a table on the private rollup', take, thenDeal: company === 'house' });
+  }
+
+  private chairAt(ticket: Ticket, table: TableState, seat: number): Chair {
+    const take = (): Promise<unknown> => this.game.join(ticket, seat);
+    return { animals: fromChair(table, seat).animals.map(animalAt), seat, step: 'Sitting down at your friend’s table', take };
+  }
+
+  private async sitDown(chair: Chair): Promise<void> {
+    if (this.closed) return;
+    const { animals, seat, step, take, thenDeal } = chair;
+    const visit = ++this.visit;
+    const gone = (): boolean => this.closed || visit !== this.visit;
+    this.screen.set({ ...blank(), stage: 'seating', animals, step: 'Finding you a chair' });
     this.bar.setSpeed(1);
     try {
       const left = await this.left?.catch(() => this.game.unfinished());
-      if (this.closed) return;
-      if (left) return await this.rejoin(left);
-      const walkIn = this.bar.seat(this.players(animals)).then(() => this.bar.view('seat'));
+      if (gone()) return;
+      if (left && thenDeal && left.table.phase !== PHASE.seated) return await this.rejoin(left);
+      const walkIn = this.racked.then(() => this.bar.seat(this.players(animals))).then(() => this.bar.view('seat'));
       walkIn.catch(() => undefined); // Waited for below. Until then, an earlier failure is the one to report.
-      // Whatever can fail for free goes first. Nothing is spent until the bar is open and the rollup has let us in.
-      await Promise.all([this.bar.ready, this.game.signIn(), this.fillPurse()]);
-      if (this.closed) return;
-      screen.set({ step: 'Buying in on Solana: five cards, five devnet tokens' });
-      await this.game.sitDown(animals.map((animal) => ANIMALS.indexOf(animal)));
-      screen.set({ step: 'The dealer is shuffling where nobody can look' });
-      await Promise.all([this.game.start(), walkIn]);
-      this.follow();
+      await Promise.all([this.bar.ready, this.game.signIn()]);
+      if (gone()) return;
+      this.screen.set({ step });
+      await take();
+      if (gone()) return;
+      if (thenDeal) this.screen.set({ step: 'The dealer is shuffling where nobody can look' });
+      await Promise.all([thenDeal && this.game.deal(), walkIn]);
+      if (gone()) return;
+      if (!thenDeal && this.game.ticket) this.screen.set({ link: showInvite(written(this.game.ticket)) });
+      this.sit(seat, thenDeal ? 'playing' : 'waiting');
     } catch (error) {
-      if (this.closed) return;
+      if (gone()) return;
       this.game.signOut();
-      // The start may have worked without telling us, so look for a live game before buying another table.
-      this.left = this.game.unfinished();
-      this.left.catch(() => undefined);
-      screen.set({ stage: 'error', problem: explain(error) });
+      // It may have worked without telling us, so look for a live game before opening another table.
+      this.failed = chair;
+      this.fail(explain(error));
     }
   }
 
-  private follow(begin?: (director: Director) => Promise<void>): void {
+  private follow(table: TableState, begin?: (director: Director) => Promise<void>): void {
+    this.sit(table.chair, table.phase === PHASE.seated ? 'waiting' : 'playing', begin);
+  }
+
+  private sit(chair: number, stage: 'waiting' | 'playing', begin?: (director: Director) => Promise<void>): void {
     if (this.closed) return;
+    this.dispose();
     const director = new Director(this.bar, (table) => void this.finish(table));
+    this.director = director;
     if (begin) void begin(director);
-    this.game.watch({ table: (table) => director.take(table), hand: (hand) => director.takeHand(hand) });
-    this.screen.set({ stage: 'playing', step: '' });
-    this.satDown = Date.now();
-    this.poke = setInterval(() => this.keepMoving(), 2000);
+    [this.failed, this.left] = [null, null];
+    this.screen.set({ stage, step: '' });
+    this.game.watch(chair, {
+      table: (table) => {
+        if (table.phase !== PHASE.seated) this.dealtIn();
+        director.take(table);
+        // Not left until the picture has caught up: a hidden page draws slowly, and the table is cleared after five minutes.
+        if (table.phase === PHASE.over && this.screen.hats === 'none') void this.collect();
+      },
+      hand: (hand) => director.takeHand(hand),
+    });
+    this.lookout = new Lookout(this.game, (problem, final) => this.giveUp(problem, final));
   }
 
-  /** If the crank ever stalls, the page ticks the table itself. Anyone is allowed to. */
-  private keepMoving(): void {
-    const table = this.game.state;
-    const shuffling = !table || table.phase < PHASE.dealing;
-    if (shuffling && Date.now() - this.satDown > SHUFFLE_MS) {
-      this.dispose();
-      this.screen.set({ stage: 'error', problem: 'The random number for this shuffle never arrived. Try a new table.' });
-      return;
-    }
-    const late = table && tableNow() - table.nextAt > 4;
-    if (!late || table.phase === PHASE.over || this.ticking) return;
-    this.ticking = true;
-    void this.game.tick().catch(() => undefined).finally(() => (this.ticking = false));
+  /** Whoever opened the table has dealt. */
+  private dealtIn(): void {
+    if (this.screen.stage !== 'waiting') return;
+    this.lookout?.dealtIn();
+    this.screen.set({ stage: 'playing', problem: null });
+  }
+
+  /** In the waiting room, for whoever opened the table. */
+  async deal(): Promise<void> {
+    if (this.screen.sending) return;
+    const { visit } = this;
+    this.screen.set({ sending: true, problem: null });
+    const problem = await this.game.deal().then(() => null, explain);
+    if (visit === this.visit) this.screen.set({ sending: false, problem });
+  }
+
+  /** Any touch or key shows that somebody is here. */
+  here(): void {
+    if (this.screen.stage === 'playing') this.lookout?.here();
+  }
+
+  private giveUp(problem: string, final: boolean): void {
+    this.dispose();
+    if (final) this.game.forget();
+    this.fail(problem, final);
+  }
+
+  /** `final` when this table can't work any more, so trying again means a table of your own. */
+  private fail(problem: string, final = false): void {
+    if (this.closed) return;
+    if (final) hideInvite();
+    const { company } = this.screen;
+    this.screen.set({ stage: 'error', problem, invite: null, company: final && company === 'invited' ? 'friends' : company });
+  }
+
+  /** Back to the table if there still is one, or else the same thing again. */
+  async retry(): Promise<void> {
+    const { company } = this.screen;
+    const asked = company === 'invited' ? askedFor() : null;
+    if (asked !== null) return this.arrive(asked);
+    const { visit, failed } = this;
+    this.screen.set({ stage: 'seating', step: 'Looking for your table' });
+    const left = await this.game.unfinished().catch(() => undefined);
+    if (this.closed || visit !== this.visit) return;
+    if (left) return this.rejoin(left);
+    if (failed) return this.sitDown(failed);
+    if (left === undefined) return this.fail(ROLLUP_BUSY); // There may be a game waiting, so don't offer another yet.
+    this.again(company === 'invited' ? 'friends' : company);
   }
 
   /** Compares a finished game with the notes this browser kept. */
@@ -152,7 +260,8 @@ export class Session {
   }
 
   private dispose(): void {
-    if (this.poke) clearInterval(this.poke);
+    this.lookout?.stop();
+    this.director?.stop();
     this.game.unwatch();
   }
 
@@ -189,70 +298,83 @@ export class Session {
     }
   }
 
-  /** Really asks the rollup for the account that holds every hidden card. */
-  async peek(seat: Seat): Promise<void> {
-    const { stage, alive, leaning, set } = this.screen;
-    const table = this.game.table;
-    if (stage !== 'playing' || leaning || seat === 0 || !alive[seat] || !table) return;
-    set({ leaning: true });
-    try {
-      let asked: Promise<PeekResult> | undefined;
-      // The camera waits for whatever is happening at the table, so the words wait for the camera.
-      await this.bar.peek(seat, () => {
-        set({ peeking: seat, peekResult: null });
-        const late = new Promise<PeekResult>((done) => setTimeout(() => done('no answer'), PEEK_MS));
-        asked = Promise.race([late, this.game.peek(sealedPda(table)).then((account): PeekResult => (account ? 'readable' : 'null'), (): PeekResult => 'no answer')]);
-      });
-      set({ peekResult: (await asked) ?? 'no answer' });
-      await stampSeen();
-      set({ peeking: null, peekResult: null });
-      await this.bar.unpeek();
-    } finally {
-      set({ leaning: false, peeking: null, peekResult: null });
-    }
+  peek(seat: Seat): Promise<void> {
+    return peekAt(this.game, this.bar, seat);
   }
 
   private async finish(table: TableState): Promise<void> {
-    if (this.closed) return; // Unpaid for now. The next visit finds the table and pays.
-    if (this.poke) clearInterval(this.poke);
-    this.game.unwatch();
-    this.screen.set({ stage: 'over', payout: 'paying', table });
+    if (this.closed) return; // The hats stay at the table for a few minutes. The next visit picks them up.
+    this.dispose();
+    hideInvite(); // A reload from here would only find a table that's over.
+    this.screen.set({ stage: 'over', table });
+    if (this.screen.hats === 'none') await this.collect();
+  }
+
+  async collect(): Promise<void> {
+    const { visit } = this;
+    const tell = (change: Partial<Screen>): void => { if (visit === this.visit) this.screen.set(change); };
+    tell({ hats: 'collecting' });
     try {
-      const signature = await this.game.cashOut();
-      this.screen.set({ payout: 'paid', payoutTx: signature });
-      // The money has arrived. Not being able to count hats doesn't change that.
-      await this.readHats().catch(() => undefined);
+      const kept = await this.game.collect();
+      if (kept) await this.readTrophies();
+      tell({ hats: kept ? 'kept' : 'gone' });
     } catch {
-      this.screen.set({ payout: 'failed' });
+      tell({ hats: 'failed' });
     }
   }
 
-  async retryPayout(): Promise<void> {
-    const { table } = this.screen;
-    if (!table) return;
-    this.screen.set({ payout: 'paying' });
-    // The likeliest reason is an empty purse, so top it up first. If that fails too, the payout itself will say so.
-    await this.fillPurse().catch(() => undefined);
-    await this.finish(table);
+  /** The same people again. The next table's address follows from this one's, so nobody has to send a new link. */
+  rematch(): Promise<void> {
+    const last = this.screen.table;
+    const code = this.game.ticket?.code; // The link your friends already have opens the next table too.
+    if (!last || !code) return Promise.resolve();
+    hideInvite();
+    this.screen.set({ company: 'friends' });
+    const nonce = last.nonce + 1n;
+    if (last.chair === 0) {
+      return this.sitDown({ animals: last.animals.map(animalAt), seat: 0, step: 'Opening the next table', take: () => this.game.open(last.animals, nonce, code) });
+    }
+    const ticket = { key: tablePda(last.host, nonce), code };
+    const chair = this.chairAt(ticket, fromChair(last, 0), last.chair);
+    const take = async (): Promise<void> => {
+      await this.nextTable(ticket);
+      // From here on it's like any other link: if the chair is taken or they have dealt, trying again says so.
+      showInvite(written(ticket));
+      this.screen.set({ company: 'invited' });
+      await chair.take();
+    };
+    return this.sitDown({ ...chair, step: 'Waiting for your friend to open the next table', take });
   }
 
-  again(): void {
+  private async nextTable({ key }: Ticket): Promise<void> {
+    const { visit } = this;
+    for (const until = Date.now() + NEXT_TABLE_MS; Date.now() < until && !this.closed; await pause(ASK_AGAIN_MS)) {
+      const found = await this.game.visit(key).catch(() => null);
+      if (visit !== this.visit) break;
+      if (found) return;
+    }
+    throw new Told(NO_NEXT_TABLE);
+  }
+
+  /** Away from this table, to choose who to be at another one. */
+  again(company: Company = 'house'): void {
+    this.leave();
+    this.screen.set({ stage: 'pick', company });
+  }
+
+  /** Back to the front page. */
+  home(): void {
+    this.leave();
+    this.screen.set({ stage: 'lobby', company: 'house' });
+  }
+
+  private leave(): void {
+    this.visit += 1;
+    this.failed = null;
+    this.dispose();
+    hideInvite();
     this.bar.setSpeed(1);
     void this.bar.view('lobby');
-    this.screen.set({ stage: 'pick' });
+    this.screen.set({ ...blank(), invite: null });
   }
-}
-
-/** Long enough to read the stamp, or until the next click or tap. A stray tap on a phone shouldn't cost you your turn. */
-function stampSeen(): Promise<void> {
-  return new Promise((done) => {
-    const target = typeof window === 'undefined' ? null : window;
-    const finish = (): void => {
-      clearTimeout(timer);
-      target?.removeEventListener('pointerdown', finish);
-      done();
-    };
-    const timer = setTimeout(finish, STAMP_MS);
-    target?.addEventListener('pointerdown', finish);
-  });
 }
