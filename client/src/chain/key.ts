@@ -3,7 +3,7 @@ import { keep } from './keep';
 
 const SLOT = 'animal-spirits.key';
 
-/** A throwaway devnet key that lives in this browser. It never leaves the page. */
+/** A throwaway key, never holding any SOL, that lives in this browser. It never leaves the page. */
 export function guestKey(): Keypair {
   const saved = read();
   if (saved) return saved;

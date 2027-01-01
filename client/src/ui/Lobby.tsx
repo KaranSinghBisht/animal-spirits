@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NETWORK, NETWORKS } from '../chain/config';
 import type { Session } from '../play/session';
 import { type Company, useScreen } from '../play/store';
 import { ANIMAL_LINE, ANIMAL_NAME, ANIMAL_TELL } from '../play/words';
@@ -23,7 +24,7 @@ export function Lobby({ bar }: { bar: Bar | null }) {
         <button className="quiet" onClick={() => enter('friends')}>Play with friends</button>
         <button className="quiet" onClick={() => setRules((open) => !open)} aria-expanded={rules}>How to play</button>
       </div>
-      <p className="small">Free. No wallet, no sign-up. The cards are on MagicBlock’s private rollup, on Solana devnet.</p>
+      <p className="small">Free. No wallet, no sign-up. The cards are on MagicBlock’s private rollup, on {NETWORKS[NETWORK].called}.</p>
       {rules && <Rules />}
       <Opening />
     </section>

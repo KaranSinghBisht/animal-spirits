@@ -8,7 +8,7 @@ export class Refused extends Told {
   }
 }
 
-export const BUSY = 'Solana devnet is busy. Wait a few seconds, then try again.';
+export const BUSY = 'Solana is busy. Wait a few seconds, then try again.';
 export const ROLLUP_BUSY = 'The private rollup isn’t answering. Wait a few seconds, then try again.';
 export const UNKNOWN = 'Something went wrong. Wait a few seconds, then try again.';
 
@@ -32,7 +32,7 @@ interface Sturdy {
 }
 
 /**
- * Public devnet servers turn busy visitors away. This asks the next server at once, and if they are all busy
+ * Public servers turn busy visitors away. This asks the next server at once, and if they are all busy
  * it waits a little longer each round. Sending the same signed transaction twice is harmless: it can only land once.
  */
 export function sturdyFetch(urls: string[], { ask = (...args) => fetch(...args), wait = pause, busy = BUSY }: Sturdy = {}): typeof fetch {

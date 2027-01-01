@@ -18,9 +18,10 @@ export const sealedPda = (table: PublicKey): PublicKey => pda(['sealed', table.t
 export const regularPda = (owner: PublicKey): PublicKey => pda(['regular', owner.toBytes()]);
 export const permissionPda = (account: PublicKey): PublicKey => pda(['permission:', account.toBytes()], PERMISSION_PROGRAM);
 
-export function delegationPdas(account: PublicKey): { buffer: PublicKey; record: PublicKey; metadata: PublicKey } {
+/** `owner` is the program whose account is lent. */
+export function delegationPdas(account: PublicKey, owner = PROGRAM_ID): { buffer: PublicKey; record: PublicKey; metadata: PublicKey } {
   return {
-    buffer: pda(['buffer', account.toBytes()]),
+    buffer: pda(['buffer', account.toBytes()], owner),
     record: pda(['delegation', account.toBytes()], DELEGATION_PROGRAM),
     metadata: pda(['delegation-metadata', account.toBytes()], DELEGATION_PROGRAM),
   };

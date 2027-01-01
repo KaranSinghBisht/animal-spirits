@@ -99,10 +99,14 @@ npm install
 npm run dev                  # http://127.0.0.1:5211
 ```
 
-Program: `cargo test --release -p animal-spirits`, then `scripts/build.sh` and `scripts/deploy-devnet.sh`. These need Anchor 1.0.2 and Solana CLI 4.3 or newer.
+Program: `cargo test --release -p animal-spirits`, then `scripts/build.sh` and `scripts/deploy.sh devnet`. These need Anchor 1.0.2 and Solana CLI 4.3 or newer.
+`CHECK=1 scripts/deploy.sh devnet` only shows what it would cost.
 To deploy your own copy, put your program's address in `declare_id!`, `Anchor.toml` and `client/src/gen/deployed.json`. Point
 `PROGRAM_KEY` and `ADMIN_KEY` at your two keypair files. After deploying, run `npm run bar` in `client` once, with the same
-`ADMIN_KEY`. It opens the bar with 0.05 SOL for deposits and lends it to the rollup; `CLOSE=1` brings it back.
+`ADMIN_KEY`. It opens the bar with 0.05 SOL for deposits and lends it to the rollup. `TOPUP=0.05` adds more later, and `CLOSE=1` brings it back.
+
+`network` in `client/src/gen/deployed.json` says where the site and the scripts run: `devnet` or `mainnet`. `NETWORK=mainnet` before a script,
+or `VITE_NETWORK=mainnet` before `npm run dev`, tries the other one.
 
 | Check | What it proves |
 |---|---|

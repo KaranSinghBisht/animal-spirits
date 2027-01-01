@@ -6,7 +6,7 @@ const busy = () => new Response('{"jsonrpc":"2.0","error":{"code":429,"message":
 const fine = () => new Response('{"jsonrpc":"2.0","id":1,"result":{"context":{"slot":1},"value":7}}');
 const instantly = () => Promise.resolve();
 
-describe('busy devnet servers', () => {
+describe('busy public servers', () => {
   it('asks the second server at once when the first turns us away', async () => {
     const ask = vi.fn(async (url: unknown) => (url === 'https://one.test' ? busy() : fine()));
     const answer = await sturdyFetch(['https://one.test', 'https://two.test'], { ask: ask as never, wait: instantly })('https://one.test');

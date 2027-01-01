@@ -4,8 +4,29 @@ import deployed from '../gen/deployed.json';
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
 const node = typeof process === 'undefined' ? {} : process.env;
 
+/** Our program, MagicBlock's programs, the randomness and the prices have the same addresses on both. */
+export const NETWORKS = {
+  devnet: {
+    called: 'Solana devnet', tee: 'https://devnet-tee.magicblock.app',
+    solana: 'https://rpc.magicblock.app/devnet', genesis: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG',
+  },
+  mainnet: {
+    called: 'Solana', tee: 'https://mainnet-tee.magicblock.app',
+    solana: 'https://api.mainnet-beta.solana.com', genesis: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d',
+  },
+};
+export type NetworkName = keyof typeof NETWORKS;
+
+export function networkNamed(name: string): NetworkName {
+  if (!Object.hasOwn(NETWORKS, name)) throw new Error(`There is no network called ${name}. Use devnet or mainnet.`);
+  return name as NetworkName;
+}
+
+/** The site runs on the one in deployed.json. The other is for trying things out. */
+export const NETWORK = networkNamed(env.VITE_NETWORK || node.NETWORK || deployed.network);
+
 /** The whole game runs here. The page never needs Solana itself. */
-export const TEE_RPC = (env.VITE_TEE_RPC || node.TEE_RPC || 'https://devnet-tee.magicblock.app').replace(/\/$/, '');
+export const TEE_RPC = (env.VITE_TEE_RPC || node.TEE_RPC || NETWORKS[NETWORK].tee).replace(/\/$/, '');
 /** Set only while we try out a new version of the program next to the real one. */
 export const PROGRAM_ID = new PublicKey(env.VITE_PROGRAM_ID || node.PROGRAM_ID || deployed.program);
 
